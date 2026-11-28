@@ -1,4 +1,4 @@
-// The read tools of the hosted mode (L7b, plan D2–D4): `list_sites`,
+// The read tools of the hosted mode (L7b): `list_sites`,
 // `get_site`, `read_page` and `read_file` over the signed-in user's GitHub
 // repositories. A site is a repository as `owner/name` that the GitHub App can
 // reach with the user's token and whose package.json depends on
@@ -151,8 +151,9 @@ export function requirePagePath(file, folders) {
 }
 
 /**
- * The site lookup every hosted tool goes through (plan D3), bound to the
- * signed-in user's repository client.
+ * The site lookup every hosted tool goes through, so a repository outside the
+ * user's installations is a tool error, never a passed-through 404; bound to
+ * the signed-in user's repository client.
  *
  * @param {() => Promise<ReturnType<import('../repo.js').createRepoClient>>} repos
  */

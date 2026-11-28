@@ -1,4 +1,4 @@
-// The HTTP app of the hosted mode (L7b, plan D1/D4/D5): one Express app that
+// The HTTP app of the hosted mode (L7b): one Express app that
 // is both the OAuth 2.1 authorization server and the protected MCP resource.
 //
 //   /.well-known/oauth-protected-resource/mcp   RFC 9728, names our issuer

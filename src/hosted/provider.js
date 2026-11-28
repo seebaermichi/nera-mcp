@@ -1,4 +1,4 @@
-// The hosted mode's OAuth 2.1 authorization server logic (L7b, plan D1/D4):
+// The hosted mode's OAuth 2.1 authorization server logic (L7b):
 // the `OAuthServerProvider` the SDK's `mcpAuthRouter` drives, over the token
 // store. We are the authorization server for claude.ai and ChatGPT (they
 // register via DCR), and delegate the login itself to GitHub:

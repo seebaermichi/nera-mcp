@@ -1,4 +1,4 @@
-// The write tools of the hosted mode (L7b, plan D2–D5): `write_page`,
+// The write tools of the hosted mode (L7b): `write_page`,
 // `write_file` and `delete_page` on the signed-in user's GitHub repositories.
 // Each call makes exactly one commit, with the message the model passes, on
 // the draft branch `nera-draft`; the first write creates it from `main`. The

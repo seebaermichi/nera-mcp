@@ -1,4 +1,4 @@
-// The temporary checkout of the hosted `validate` (L7b, plan D1/D6). The
+// The temporary checkout of the hosted `validate` (L7b). The
 // hosted server builds nothing and runs no npm: it downloads a site's tarball
 // from GitHub, unpacks it with the system `tar` into a fresh folder, deletes
 // every symbolic link (and anything else that is not a plain file or folder),

@@ -1,4 +1,4 @@
-// The hosted `validate` (L7b, plan D1/D6): the validator of `nera validate`
+// The hosted `validate` (L7b): the validator of `nera validate`
 // over a temporary checkout of the site's draft (or of `main` when there is
 // none), made by src/hosted/checkout.js and deleted afterwards. The records
 // come back exactly as `validate({ cwd })` of `@nera-static/nera` returns

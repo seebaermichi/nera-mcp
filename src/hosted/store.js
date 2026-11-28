@@ -28,7 +28,7 @@ const REPLAYED = Object.freeze({
     refresh: 'an already rotated refresh token',
 })
 
-/** Lifetimes in seconds (plan D3). */
+/** Lifetimes in seconds; a refresh token rotates on every use, a code is single use. */
 export const TTL = Object.freeze({
     pending: 10 * 60,
     code: 10 * 60,

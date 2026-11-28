@@ -1,4 +1,4 @@
-// The MCP server of the hosted mode (L7b, plan D3/D5). It has no folder to
+// The MCP server of the hosted mode (L7b). It has no folder to
 // work in: the catalogs of starters, themes and plugins and the docs
 // resource need none, and the site tools work on the signed-in user's GitHub
 // repositories through the repository client (src/hosted/repo.js). The app

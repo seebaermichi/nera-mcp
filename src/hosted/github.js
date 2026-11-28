@@ -1,4 +1,4 @@
-// The GitHub side of the hosted mode's login (L7b, plan D4): the web flow of
+// The GitHub side of the hosted mode's login (L7b): the web flow of
 // the GitHub App "Nera Static". Our `/authorize` sends the user to GitHub,
 // GitHub sends them back to our callback with a code, and this client turns
 // that code into a user token and reads who the user is. GitHub App user tokens

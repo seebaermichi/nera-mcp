@@ -1,5 +1,5 @@
-// The page and path rules both modes share (plan D4): how a page file splits
-// into frontmatter and body, how new frontmatter is edited into an existing
+// The page and path rules both modes share: how a page file splits into
+// frontmatter and body, how new frontmatter is edited into an existing
 // block, that a page names its `layout`, and which paths no tool reads or
 // writes. Pure functions only — the local file tools (src/tools/files.js) and
 // the hosted repo tools apply them to a file on disk and a file on GitHub alike.

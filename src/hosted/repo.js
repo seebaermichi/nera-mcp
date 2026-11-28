@@ -1,4 +1,4 @@
-// The GitHub repository side of the hosted mode (L7b, plan D2–D6): the user's
+// The GitHub repository side of the hosted mode (L7b): the user's
 // repository is the working copy. This client reads files and trees, keeps the
 // draft branch `nera-draft` (every write commits there, so nothing deploys),
 // commits one file change at a time through the Git Data API, merges the
@@ -16,7 +16,7 @@ const USER_AGENT = 'nera-mcp'
 const API_VERSION = '2022-11-28'
 /** The branch a site deploys from. */
 export const BASE_BRANCH = 'main'
-/** The branch every write commits to until `publish` merges it (plan D2). */
+/** The branch every write commits to until `publish` merges it. */
 export const DRAFT_BRANCH = 'nera-draft'
 /** GitHub's largest page size; more than this many pages of repositories is not followed. */
 const PER_PAGE = 100

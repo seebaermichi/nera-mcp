@@ -1,10 +1,11 @@
-// The hosted mode's consent page (L7b, plan step 2b, decision D6). Any client
-// can register itself via DCR, and GitHub does not ask again once a user has
-// authorized the "Nera Static" App — so without a page of our own, a link to
-// our `/authorize` with an attacker's client would sign a victim in silently
-// and hand the code to the attacker's redirect URI (the "confused deputy" of
-// the MCP authorization spec). This page names the client and where it sends
-// the user, and only its Approve button goes on to GitHub.
+// The hosted mode's consent page (L7b; it asks on every sign-in and remembers
+// no approval). Any client can register itself via DCR, and GitHub does not
+// ask again once a user has authorized the "Nera Static" App — so without a
+// page of our own, a link to our `/authorize` with an attacker's client would
+// sign a victim in silently and hand the code to the attacker's redirect URI
+// (the "confused deputy" of the MCP authorization spec). This page names the
+// client and where it sends the user, and only its Approve button goes on to
+// GitHub.
 //
 // The page is bound to the browser that opened it: a random token sits both in
 // an HttpOnly cookie and in the form, and the store keeps only its hash. A

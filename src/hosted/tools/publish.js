@@ -1,4 +1,4 @@
-// `publish` and `preview` of the hosted mode (L7b, plan D1/D2). The write
+// `publish` and `preview` of the hosted mode (L7b). The write
 // tools collect their commits on the draft branch `nera-draft`; `publish`
 // merges it into `main` in one push, so the site's deploy workflow
 // (`.github/workflows/deploy.yml`, which triggers on pushes to `main` only)
