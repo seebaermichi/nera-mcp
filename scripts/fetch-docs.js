@@ -44,7 +44,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         const bytes = await fetchDocs()
         console.error(`Bundled ${DOCS_URL} (${bytes} bytes) into ${path.relative(process.cwd(), BUNDLED_DOCS)}`)
     } catch (error) {
-        console.error(`Could not bundle the Nera docs: ${error.message}. The package needs them; check the network and run npm pack / npm publish again.`)
+        console.error(`Could not bundle the Nera docs: ${error.message}. The package needs them; check the network ` +
+            'and run npm pack / npm publish again.')
         process.exitCode = 1
     }
 }

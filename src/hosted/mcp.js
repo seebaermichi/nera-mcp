@@ -5,10 +5,10 @@
 // (src/hosted/app.js) builds one per `/mcp` request, bound to the user its
 // bearer token belongs to.
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import pkg from '../../package.json' with { type: 'json' }
 import { registerCatalogTools } from '../catalog.js'
 import { registerHostedPrompts } from '../prompts.js'
 import { registerDocsResources } from '../resources.js'
+import { SERVER_INFO } from '../server-info.js'
 import { sharedCheckouts } from './checkout.js'
 import { createRepoClient } from './repo.js'
 import { registerHostedPublishTools } from './tools/publish.js'
@@ -41,7 +41,7 @@ export function createHostedServer({
     docsFile,
 } = {}) {
     const server = new McpServer(
-        { name: pkg.name, version: pkg.version },
+        { ...SERVER_INFO },
         {
             instructions: 'Tools for Nera, a static site generator: a site is Markdown pages rendered through Pug layouts into plain HTML. This hosted server works on your Nera sites in GitHub repositories: list_sites finds them, get_site describes one, read_page and read_file read its files, write_page, write_file and delete_page change them as one commit each on the draft branch nera-draft, which goes live only with publish, validate checks the draft, publish merges the draft into main so the site\'s GitHub Actions workflow builds and deploys it once, and preview shows the live address and how the last deploy went. It also lists the Nera starter kits, themes and plugins. The full documentation is the resource nera://docs/llms-full.txt (online at https://nera.js.org/llms-full.txt).',
         },

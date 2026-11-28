@@ -80,10 +80,10 @@ if (options.help) {
     process.exit(0)
 }
 
-const { default: pkg } = await import('../package.json', { with: { type: 'json' } })
+const { SERVER_INFO: { version } } = await import('../src/server-info.js')
 
 if (options.version) {
-    process.stdout.write(`${pkg.version}\n`)
+    process.stdout.write(`${version}\n`)
     process.exit(0)
 }
 
@@ -108,7 +108,9 @@ if (options.http) {
 /** The local mode: one server for one client, over stdin and stdout. */
 async function serveStdio() {
     // the server and the Nera packages it loads come last: only the server needs them
-    const [{ StdioServerTransport }, { createServer }, { createProcesses }, { PathError }, { setupRuntime }] = await Promise.all([
+    const [
+        { StdioServerTransport }, { createServer }, { createProcesses }, { PathError }, { setupRuntime },
+    ] = await Promise.all([
         import('@modelcontextprotocol/sdk/server/stdio.js'),
         import('../src/server.js'),
         import('../src/processes.js'),
@@ -165,7 +167,7 @@ async function serveStdio() {
     process.stdout.on('error', () => shutdown(0))
 
     await server.connect(new StdioServerTransport())
-    console.error(`nera-mcp ${pkg.version}: serving Nera sites under ${options.root} over stdio`)
+    console.error(`nera-mcp ${version}: serving Nera sites under ${options.root} over stdio`)
 }
 
 /**
@@ -179,7 +181,8 @@ async function serveHttp() {
     // before anything imports the store: on an older Node, `node:sqlite` would
     // fail with an error that does not say what to do
     if (!hasNodeSqlite(process.versions.node)) {
-        fail(`the hosted mode (--http) needs Node 22.13 or later (for node:sqlite); this is Node ${process.versions.node}.`)
+        fail('the hosted mode (--http) needs Node 22.13 or later (for node:sqlite); this is ' +
+            `Node ${process.versions.node}.`)
     }
 
     let config
@@ -195,7 +198,9 @@ async function serveHttp() {
     }
     const host = options.host ?? DEFAULT_HOST
 
-    const [{ createServer }, { createHostedApp, GITHUB_CALLBACK_PATH }, { createGitHubClient }, { createStore }] = await Promise.all([
+    const [
+        { createServer }, { createHostedApp, GITHUB_CALLBACK_PATH }, { createGitHubClient }, { createStore },
+    ] = await Promise.all([
         import('node:http'),
         import('../src/hosted/app.js'),
         import('../src/hosted/github.js'),
@@ -262,5 +267,6 @@ async function serveHttp() {
     process.on('SIGTERM', shutdown)
 
     const address = server.address()
-    console.error(`nera-mcp ${pkg.version}: hosted mode for ${new URL(config.issuer).origin}, listening on ${address.address}:${address.port}`)
+    console.error(`nera-mcp ${version}: hosted mode for ${new URL(config.issuer).origin}, listening ` +
+        `on ${address.address}:${address.port}`)
 }

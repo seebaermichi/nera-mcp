@@ -284,7 +284,10 @@ describe('create_site', () => {
         })
         const result = await mcp.call('create_site', { name: 'offline' })
         expect(result.isError).toBe(true)
-        expect(textOf(result)).toMatch(/^The files of the site "offline" are written, but installing its packages failed: Command failed: npm install \(exit code 1\)\nnpm's own output is in the server's log\. Fix what npm reports/)
+        expect(textOf(result)).toMatch(new RegExp(
+            '^The files of the site "offline" are written, but installing its packages failed: Command failed: npm ' +
+            'install \\(exit code 1\\)\\nnpm\'s own output is in the server\'s log\\. Fix what npm reports',
+        ))
     })
 
     it('reports a failure before the install as the site not being created', async () => {
@@ -453,7 +456,10 @@ describe('add_plugin', () => {
         }
         const result = await mcp.call('add_plugin', { site: 'site', plugin: 'tags' })
         expect(result.isError).toBe(true)
-        expect(textOf(result)).toMatch(/template script "\.\.\/\.\.\/\.\.\/\.\.\/\.\.\/outside\/publish-template\.js" lies outside the package; it was not run/)
+        expect(textOf(result)).toMatch(new RegExp(
+            'template script "\\.\\.\\/\\.\\.\\/\\.\\.\\/\\.\\.\\/\\.\\.\\/outside\\/publish-template\\.js" lies ' +
+            'outside the package; it was not run',
+        ))
         expect(children.map((c) => c.command)).toEqual(['npm'])
     })
 
@@ -473,7 +479,10 @@ describe('add_plugin', () => {
         respond = async () => ({ code: 1 })
         const result = await mcp.call('add_plugin', { site: 'site', plugin: 'nope' })
         expect(result.isError).toBe(true)
-        expect(textOf(result)).toMatch(/^Installing @nera-static\/plugin-nope failed: Command failed: npm install @nera-static\/plugin-nope \(exit code 1\)\nThe command's own output is in the server's log\./)
+        expect(textOf(result)).toMatch(new RegExp(
+            '^Installing @nera-static\\/plugin-nope failed: Command failed: npm install @nera-static\\/plugin-nope ' +
+            '\\(exit code 1\\)\\nThe command\'s own output is in the server\'s log\\.',
+        ))
         expect(await exists(path.join(env.site, 'config', 'nope.yaml'))).toBe(false)
     })
 
@@ -482,7 +491,10 @@ describe('add_plugin', () => {
         respond = async (call) => (call.command === 'node' ? { code: 2 } : base(call))
         const result = await mcp.call('add_plugin', { site: 'site', plugin: 'tags' })
         expect(result.isError).toBe(true)
-        expect(textOf(result)).toMatch(/^@nera-static\/plugin-tags is installed, but publishing its templates failed: .*exit code 2\)\nThe command's own output is in the server's log\./)
+        expect(textOf(result)).toMatch(new RegExp(
+            '^@nera-static\\/plugin-tags is installed, but publishing its templates failed: .*exit code 2\\)\\nThe ' +
+            'command\'s own output is in the server\'s log\\.',
+        ))
     })
 
     it('gives addPlugin a child\'s env: the bundled runtime\'s shim folder first on the PATH', async () => {
@@ -548,7 +560,9 @@ describe('add_plugin', () => {
         await link()
         const result = await mcp.call('add_plugin', { site: 'site', plugin: 'tags' })
         expect(result.isError).toBe(true)
-        expect(textOf(result)).toMatch(/plugin config file "config\/tags\.yaml" (leads outside|goes through a broken symbolic link)/)
+        expect(textOf(result)).toMatch(
+            /plugin config file "config\/tags\.yaml" (leads outside|goes through a broken symbolic link)/,
+        )
         expect(added).toEqual([])
         expect(children).toEqual([])
         expect(await exists(path.join(env.outside, 'tags.yaml'))).toBe(false)

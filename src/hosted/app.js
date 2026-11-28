@@ -66,7 +66,9 @@ function issuerUrl(issuer) {
  * @param {boolean|number|string} [options.trustProxy] Express's `trust proxy`, so the rate limits see the client's address behind a proxy
  * @returns {{ app: import('express').Express, provider: ReturnType<typeof createProvider> }}
  */
-export function createHostedApp({ issuer, store, github, fetch = globalThis.fetch, createRepo, now, log = () => {}, trustProxy = false }) {
+export function createHostedApp({
+    issuer, store, github, fetch = globalThis.fetch, createRepo, now, log = () => {}, trustProxy = false,
+}) {
     const base = issuerUrl(issuer)
     const resource = new URL(MCP_PATH, base)
     const provider = createProvider({ store, github, resource, now, log })

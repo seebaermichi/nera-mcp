@@ -75,7 +75,11 @@ describe('publish', () => {
             run: { id: run.id, status: 'queued', conclusion: null, url: run.html_url, sha: drafted, event: 'push', createdAt: run.created_at },
             url: PAGES_URL,
         })
-        expect(textOf(result)).toMatch(/Published 3 commit\(s\) of "octo\/site" to main \(\w{7}\) and deleted the draft\. The deploy run is queued \(https:\/\/github\.com\/octo\/site\/actions\/runs\/\d+\)\. Once it succeeds, the site is live at https:\/\/octo\.github\.io\/site\//)
+        expect(textOf(result)).toMatch(new RegExp(
+            'Published 3 commit\\(s\\) of "octo\\/site" to main \\(\\w{7}\\) and deleted the draft\\. The deploy ' +
+            'run is queued \\(https:\\/\\/github\\.com\\/octo\\/site\\/actions\\/runs\\/\\d+\\)\\. Once it ' +
+            'succeeds, the site is live at https:\\/\\/octo\\.github\\.io\\/site\\/',
+        ))
         expect(github.files(SITE, 'main')['pages/about.md']).toMatch(/Who we are\./)
         expect(sleeps).toEqual([])
 
@@ -83,8 +87,13 @@ describe('publish', () => {
         expect(again.isError).toBeFalsy()
         expect(pushesToMain()).toBe(1)
         expect(mainSha()).toBe(drafted)
-        expect(again.structuredContent).toMatchObject({ published: false, commits: 0, commit: null, run: { id: run.id }, url: PAGES_URL })
-        expect(textOf(again)).toMatch(/has no unpublished changes\. Nothing was pushed to main, so no deploy was started\. The deploy run is queued/)
+        expect(again.structuredContent).toMatchObject({
+            published: false, commits: 0, commit: null, run: { id: run.id }, url: PAGES_URL,
+        })
+        expect(textOf(again)).toMatch(new RegExp(
+            'has no unpublished changes\\. Nothing was pushed to main, so no deploy was started\\. ' +
+            'The deploy run is queued',
+        ))
     })
 
     it('makes one merge commit with the given message when main moved since the draft began', async () => {
@@ -95,7 +104,9 @@ describe('publish', () => {
         const result = await session.call('publish', { site: SITE, message: 'Publish the about page' })
         expect(result.isError).toBeFalsy()
         expect(pushesToMain()).toBe(2)
-        expect(result.structuredContent).toMatchObject({ published: true, commits: 3, commit: mainSha(), fastForward: false, run: { sha: mainSha() } })
+        expect(result.structuredContent).toMatchObject({
+            published: true, commits: 3, commit: mainSha(), fastForward: false, run: { sha: mainSha() },
+        })
         expect(github.commit(SITE, 'main')).toMatchObject({ parents: [elsewhere, expect.any(String)], message: 'Publish the about page' })
         expect(draftHead()).toBeUndefined()
     })
@@ -137,8 +148,13 @@ describe('publish', () => {
 
         const result = await session.call('publish', { site: SITE })
         expect(result.isError).toBeFalsy()
-        expect(result.structuredContent).toMatchObject({ published: false, commits: 0, commit: null, run: { sha: drafted } })
-        expect(textOf(result)).toMatch(/The changes of "octo\/site" are already live on main, or were published by another call in the meantime\. Nothing was pushed to main/)
+        expect(result.structuredContent).toMatchObject({
+            published: false, commits: 0, commit: null, run: { sha: drafted },
+        })
+        expect(textOf(result)).toMatch(new RegExp(
+            'The changes of "octo\\/site" are already live on main, or were published by another call in the ' +
+            'meantime\\. Nothing was pushed to main',
+        ))
         expect(writes().filter(({ path }) => path.endsWith('/heads/main') || path.endsWith('/merges'))).toEqual([])
         expect(pushesToMain()).toBe(1)
         expect(mainSha()).toBe(drafted)
@@ -161,7 +177,9 @@ describe('publish', () => {
             run: expect.objectContaining({ id: old.id, status: 'completed', conclusion: 'success' }),
             url: 'https://www.example.org',
         })
-        expect(textOf(result)).toMatch(/The deploy run is finished: success .* The site is at https:\/\/www\.example\.org\./)
+        expect(textOf(result)).toMatch(
+            /The deploy run is finished: success .* The site is at https:\/\/www\.example\.org\./,
+        )
     })
 
     it('deletes a draft without unpublished commits and pushes nothing to main', async () => {
@@ -171,7 +189,8 @@ describe('publish', () => {
         expect(result.structuredContent).toMatchObject({ published: false, commits: 0, commit: null, run: null })
         expect(textOf(result)).toMatch(/held no unpublished commits, so it was deleted\. Nothing was pushed to main/)
         expect(draftHead()).toBeUndefined()
-        expect(writes().map(({ method, path }) => `${method} ${path}`)).toEqual([`DELETE /repos/${SITE}/git/refs/heads/${DRAFT}`])
+        const deleted = `DELETE /repos/${SITE}/git/refs/heads/${DRAFT}`
+        expect(writes().map(({ method, path }) => `${method} ${path}`)).toEqual([deleted])
         expect(pushesToMain()).toBe(0)
     })
 
@@ -204,7 +223,9 @@ describe('publish', () => {
         expect(result.isError).toBeFalsy()
         expect(result.structuredContent).toMatchObject({ published: true, commits: 1, run: null, url: null })
         expect(sleeps).toHaveLength(RUN_LOOKUPS - 1)
-        expect(textOf(result)).toMatch(/GitHub has not started the deploy run yet; call preview in a minute.*nera publish/)
+        expect(textOf(result)).toMatch(
+            /GitHub has not started the deploy run yet; call preview in a minute.*nera publish/,
+        )
         expect(textOf(result)).not.toMatch(/live at/)
     })
 
@@ -246,7 +267,10 @@ describe('preview', () => {
             run: expect.objectContaining({ id: old.id, conclusion: 'failure', url: old.html_url }),
             draft: { exists: true, ahead: 3 },
         })
-        expect(textOf(result)).toMatch(/"octo\/site" is served at https:\/\/octo\.github\.io\/site\/\. The deploy run is finished: failure .* 3 unpublished commit\(s\) wait on nera-draft; call publish/)
+        expect(textOf(result)).toMatch(new RegExp(
+            '"octo\\/site" is served at https:\\/\\/octo\\.github\\.io\\/site\\/\\. The deploy run is finished: ' +
+            'failure .* 3 unpublished commit\\(s\\) wait on nera-draft; call publish',
+        ))
     })
 
     it('says when there is no address, no run and no draft', async () => {
@@ -256,7 +280,13 @@ describe('preview', () => {
         github.addRepo(SITE, { ...files, 'config/app.yaml': 'name: My site\n' })
         session = await connectHosted(github)
         const result = await session.call('preview', { site: SITE })
-        expect(result.structuredContent).toEqual({ site: SITE, url: null, run: null, draft: { exists: false, ahead: 0 } })
-        expect(textOf(result)).toMatch(/No address found for "octo\/site": GitHub Pages is not set up for it and config\/app\.yaml has no origin\. No run of \.github\/workflows\/deploy\.yml on main was found\. It has no unpublished changes\./)
+        expect(result.structuredContent).toEqual({
+            site: SITE, url: null, run: null, draft: { exists: false, ahead: 0 },
+        })
+        expect(textOf(result)).toMatch(new RegExp(
+            'No address found for "octo\\/site": GitHub Pages is not set up for it and config\\/app\\.yaml has no ' +
+            'origin\\. No run of \\.github\\/workflows\\/deploy\\.yml on main was found\\. It has no unpublished ' +
+            'changes\\.',
+        ))
     })
 })

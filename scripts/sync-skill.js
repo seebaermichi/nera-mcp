@@ -36,7 +36,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         await syncSkill()
         console.error(`Copied the Nera skill into ${path.relative(process.cwd(), SKILL_TARGET)}`)
     } catch (error) {
-        console.error(`Could not copy the Nera skill: ${error.message}. Run npm install, then npm pack / npm publish again.`)
+        console.error(`Could not copy the Nera skill: ${error.message}. Run npm install, then npm ` +
+            'pack / npm publish again.')
         process.exitCode = 1
     }
 }

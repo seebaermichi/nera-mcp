@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-11-28
+
+### Fixed
+
+-   `read_page` and `write_page`, local and hosted, split a page into frontmatter and body exactly as the build does: a lone carriage return counts as a line break, and a first line with text after `---` is no frontmatter fence. An unquoted date in the frontmatter (`date: 2026-11-28`) is read back as the text that was written.
+-   The hosted `validate` reads pages the way `@nera-static/validate` does: merge keys (`<<`) in a page's frontmatter resolve, an unclosed fence is no frontmatter, pages in dot folders (e.g. `pages/.drafts/`) are skipped, and a folder whose name starts with `..` (e.g. `..pages`) counts as inside the repository.
+-   `list_sites` and the hosted `list_sites` sort by code unit, so the order is the same on every machine instead of depending on the locale.
+-   A hosted file path with a DEL or C1 control character is refused like one with any other control character, as its message already said.
+
+### Changed
+
+-   The generic helpers (path containment, frontmatter splitting, package names, sorting, version floors, HTML escaping, the server's own version) come from `@nera-static/plugin-utils` 1.9.0 instead of local copies, and `@nera-static/nera` is required at ^1.31.0. Tool names, input schemas, result shapes, resources and prompts are unchanged.
+-   The repository is linted with `@nera-static/stan` and tested on `@nera-static/test-utils` (development only).
+
 ## [1.4.0] - 2026-11-23
 
 ### Added

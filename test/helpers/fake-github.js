@@ -88,7 +88,17 @@ export function fakeGitHub({ token = 'ghu_secret_token' } = {}) {
      * @param {boolean} [options.private]
      */
     github.addRepo = (fullName, files, { installation = 1, private: isPrivate = false } = {}) => {
-        const repo = { fullName, private: isPrivate, blobs: new Map(), trees: new Map(), commits: new Map(), refs: new Map(), tarball: Buffer.from(`tarball of ${fullName}`), runs: [], pagesUrl: null }
+        const repo = {
+            fullName,
+            private: isPrivate,
+            blobs: new Map(),
+            trees: new Map(),
+            commits: new Map(),
+            refs: new Map(),
+            tarball: Buffer.from(`tarball of ${fullName}`),
+            runs: [],
+            pagesUrl: null,
+        }
         github.repos.set(fullName, repo)
         const entries = new Map()
         for (const [path, content] of Object.entries(files)) {
@@ -228,7 +238,9 @@ export function fakeGitHub({ token = 'ghu_secret_token' } = {}) {
         }
         if (method === 'GET' && (match = rest.match(/^git\/commits\/(\w+)$/))) {
             const commit = repo.commits.get(match[1])
-            return commit ? json({ sha: match[1], tree: { sha: commit.tree }, parents: commit.parents.map((sha) => ({ sha })), message: commit.message }) : notFound()
+            if (!commit) return notFound()
+            const parents = commit.parents.map((sha) => ({ sha }))
+            return json({ sha: match[1], tree: { sha: commit.tree }, parents, message: commit.message })
         }
         if (method === 'POST' && rest === 'git/blobs') {
             const sha = nextSha()
@@ -329,7 +341,8 @@ export function fakeGitHub({ token = 'ghu_secret_token' } = {}) {
             if (isAncestor(repo, head, base)) return new Response(null, { status: 204 })
             if (github.mergeConflict) return json({ message: 'Merge conflict' }, 409)
             const sha = nextSha()
-            repo.commits.set(sha, { tree: repo.commits.get(head).tree, parents: [base, head], message: body.commit_message })
+            const tree = repo.commits.get(head).tree
+            repo.commits.set(sha, { tree, parents: [base, head], message: body.commit_message })
             moveRef(repo, body.base, sha)
             return json({ sha }, 201)
         }

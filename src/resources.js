@@ -48,7 +48,8 @@ function decodeSite(site) {
     try {
         return decodeURIComponent(String(site))
     } catch {
-        throw new PathError(`The site "${site}" in the resource URI is not validly percent-encoded. Use the URI list_sites or the resource list gives.`)
+        throw new PathError(`The site "${site}" in the resource URI is not validly percent-encoded. Use the URI ` +
+            'list_sites or the resource list gives.')
     }
 }
 
@@ -79,7 +80,8 @@ export function registerDocsResources(server, ctx) {
     for (const kindName of Object.keys(KINDS)) {
         server.registerResource(`nera_${kindName}`, `nera://catalog/${kindName}`, {
             title: `Nera ${KINDS[kindName].title}`,
-            description: `The Nera ${KINDS[kindName].title} on npm as JSON, official ones first (the same list as the list_${kindName} tool).`,
+            description: `The Nera ${KINDS[kindName].title} on npm as JSON, official ones first (the same list as ` +
+                `the list_${kindName} tool).`,
             mimeType: 'application/json',
         }, resource(async (uri) => {
             const items = await readCatalog(ctx, kindName)
@@ -104,7 +106,9 @@ export function registerResources(server, ctx) {
             return text(uri, 'text/markdown', await fs.readFile(file, 'utf8'))
         } catch (error) {
             if (error.code !== 'ENOENT') throw error
-            throw new ToolError(`The site "${resolved.site}" has no ${AGENTS_FILE} (sites created before @nera-static/nera 1.6.0 lack it; running \`nera update\` in the site writes one). Call get_site instead.`)
+            throw new ToolError(`The site "${resolved.site}" has no ${AGENTS_FILE} (sites created before ` +
+                '@nera-static/nera 1.6.0 lack it; running `nera update` in the site writes one). ' +
+                'Call get_site instead.')
         }
     })
     const listAgents = async () => {

@@ -87,6 +87,7 @@ export function parseTrustProxy(value) {
 export function parsePort(value, fallback) {
     if (value === undefined) return fallback
     const port = /^\d+$/.test(value.trim()) ? Number(value) : NaN
-    if (!(port >= 0 && port <= 65535)) throw new HostedConfigError(`--port must be a number from 0 to 65535 (got ${value}).`)
+    if (!(port >= 0 && port <= 65535)) throw new HostedConfigError('--port must be a number from 0 ' +
+        `to 65535 (got ${value}).`)
     return port
 }

@@ -87,7 +87,8 @@ export function treeFolders(appConfig, entries) {
 function parseAppConfig(file) {
     if (file === null) return { appConfig: {}, appConfigError: null }
     if (file.content === null) {
-        return { appConfig: {}, appConfigError: `config/app.yaml is ${file.size} bytes, more than the ${MAX_READ_BYTES} bytes these tools read.` }
+        return { appConfig: {}, appConfigError: `config/app.yaml is ${file.size} bytes, more than ` +
+            `the ${MAX_READ_BYTES} bytes these tools read.` }
     }
     try {
         const parsed = yaml.parse(file.content.toString('utf8')) || {}
@@ -141,7 +142,8 @@ export function hostedTool(handler) {
 export function requirePagePath(file, folders) {
     const pagesFolder = repoFolder(folders.pages, 'pages')
     if (!file.startsWith(`${pagesFolder}/`)) {
-        throw new ToolError(`"${file}" is not inside the site's pages folder (${pagesFolder}/). Give a path like ${pagesFolder}/about.md; for other files use read_file / write_file.`)
+        throw new ToolError(`"${file}" is not inside the site's pages folder (${pagesFolder}/). Give a path ` +
+            `like ${pagesFolder}/about.md; for other files use read_file / write_file.`)
     }
     if (path.posix.extname(file) !== '.md') {
         throw new ToolError(`"${file}" does not end in .md. Pages are Markdown files, e.g. ${pagesFolder}/about.md.`)
@@ -167,7 +169,9 @@ export function createSiteAccess(repos) {
         const client = await repos()
         const repo = (await client.listRepos()).find((candidate) => candidate.site.toLowerCase() === wanted)
         if (!repo) {
-            throw new ToolError(`The repository "${input}" is not one the Nera Static GitHub App can reach for you. Call list_sites for the sites you can edit; to add a repository, grant the Nera Static GitHub App access to it in your GitHub settings (Applications → Nera Static → Configure).`)
+            throw new ToolError(`The repository "${input}" is not one the Nera Static GitHub App can reach for you. ` +
+                'Call list_sites for the sites you can edit; to add a repository, grant the Nera Static GitHub App ' +
+                'access to it in your GitHub settings (Applications → Nera Static → Configure).')
         }
         const site = repo.site
         const draftSha = await client.branchHead(site, DRAFT_BRANCH)
@@ -179,7 +183,8 @@ export function createSiteAccess(repos) {
         const branch = draftSha ? DRAFT_BRANCH : BASE_BRANCH
         const pkg = parsePackage(await client.readFile(site, 'package.json', ref))
         if (!isNeraSite(pkg)) {
-            throw new ToolError(`"${site}" is not a Nera site: its package.json on ${branch} does not depend on @nera-static/nera. Call list_sites for the sites you can edit.`)
+            throw new ToolError(`"${site}" is not a Nera site: its package.json on ${branch} does not depend on ` +
+                '@nera-static/nera. Call list_sites for the sites you can edit.')
         }
         return { client, site, branch, ref, draft: { exists: Boolean(draftSha), sha: draftSha }, mainSha, pkg }
     }
@@ -191,7 +196,8 @@ export function createSiteAccess(repos) {
     async function readAt(target, file, what, ref = target.ref) {
         const found = await target.client.readFile(target.site, file, ref, { maxBytes: MAX_READ_BYTES })
         if (found?.type === 'symlink') {
-            throw new ToolError(`"${file}" is a symbolic link in ${target.site}; these tools do not follow links. Use the file it points to instead.`)
+            throw new ToolError(`"${file}" is a symbolic link in ${target.site}; these tools do not follow links. ` +
+                'Use the file it points to instead.')
         }
         if (found?.type === 'dir') throw new ToolError(`"${file}" is a folder, not ${what}.`)
         return found
@@ -235,12 +241,14 @@ export function registerHostedReadTools(server, { repos }) {
         const reachable = await client.listRepos()
         const checked = await Promise.all(reachable.map(async (repo) => {
             const pkg = parsePackage(await client.readFile(repo.site, 'package.json', BASE_BRANCH))
-            return isNeraSite(pkg) ? { site: repo.site, name: pkg.name ?? null, nera: neraRange(pkg), private: repo.private } : null
+            if (!isNeraSite(pkg)) return null
+            return { site: repo.site, name: pkg.name ?? null, nera: neraRange(pkg), private: repo.private }
         }))
         const sites = checked.filter(Boolean)
         const text = sites.length
             ? `Found ${sites.length} Nera site(s): ${sites.map((s) => s.site).join(', ')}. Call get_site for one of them.`
-            : `None of the ${reachable.length} repositories the Nera Static GitHub App can reach is a Nera site. Grant the App access to your site's repository in your GitHub settings.`
+            : `None of the ${reachable.length} repositories the Nera Static GitHub App can reach is a Nera site. ` +
+                'Grant the App access to your site\'s repository in your GitHub settings.'
         return ok({ sites }, text)
     }))
 
@@ -298,16 +306,19 @@ export function registerHostedReadTools(server, { repos }) {
         requirePagePath(file, folders)
         const found = await readAt(target, file, 'a page')
         if (!found) {
-            throw new ToolError(`The page "${file}" does not exist on ${target.branch} of ${target.site}. Call get_site for the list of pages, or write_page to create it.`)
+            throw new ToolError(`The page "${file}" does not exist on ${target.branch} of ${target.site}. Call ` +
+                'get_site for the list of pages, or write_page to create it.')
         }
         if (found.content === null) {
-            throw new ToolError(`The page "${file}" is ${found.size} bytes, more than the ${MAX_READ_BYTES} bytes read_page returns.`)
+            throw new ToolError(`The page "${file}" is ${found.size} bytes, more than the ${MAX_READ_BYTES} ` +
+                'bytes read_page returns.')
         }
         const { frontmatter, body, error } = parsePage(found.content.toString('utf8'))
         const structured = { site: target.site, branch: target.branch, path: file, frontmatter, body }
         if (error) structured.frontmatterError = error
         const text = error
-            ? `Read ${file}, but its frontmatter is invalid YAML: ${error} Fix it with write_page, passing the whole frontmatter.`
+            ? `Read ${file}, but its frontmatter is invalid YAML: ${error} Fix it with write_page, ` +
+                'passing the whole frontmatter.'
             : `Read ${file} (layout: ${frontmatter.layout ?? 'none — the build skips this page'}).`
         return ok(structured, text)
     }))
@@ -323,10 +334,12 @@ export function registerHostedReadTools(server, { repos }) {
         const target = await openSite(site)
         const found = await readAt(target, file, 'a file')
         if (!found) {
-            throw new ToolError(`The file "${file}" does not exist on ${target.branch} of ${target.site}. Call get_site to see the site's folders.`)
+            throw new ToolError(`The file "${file}" does not exist on ${target.branch} of ${target.site}. Call ` +
+                'get_site to see the site\'s folders.')
         }
         if (found.content === null) {
-            throw new ToolError(`"${file}" is ${found.size} bytes, more than the ${MAX_READ_BYTES} bytes read_file returns.`)
+            throw new ToolError(`"${file}" is ${found.size} bytes, more than the ${MAX_READ_BYTES} ` +
+                'bytes read_file returns.')
         }
         if (found.content.includes(0)) {
             throw new ToolError(`"${file}" is a binary file (an image, a font, …); read_file only returns text.`)

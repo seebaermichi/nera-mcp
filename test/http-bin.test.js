@@ -99,7 +99,8 @@ describe('bin/nera-mcp.js --http', () => {
         bin.child.kill('SIGTERM')
 
         expect(await bin.exited).toBe(0)
-        expect(bin.out.stderr).toContain(`nera-mcp ${pkg.version}: hosted mode for ${ISSUER}, listening on 127.0.0.1:${port}`)
+        expect(bin.out.stderr).toContain(`nera-mcp ${pkg.version}: hosted mode for ${ISSUER}, ` +
+            `listening on 127.0.0.1:${port}`)
         expect(bin.out.stdout).toBe('')
         for (const secret of [...SECRETS, 'not-a-token']) expect(bin.out.stderr).not.toContain(secret)
         const { mode } = await fs.stat(path.join(dir, 'mcp.sqlite'))

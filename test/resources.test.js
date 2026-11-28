@@ -191,7 +191,11 @@ describe('scripts/fetch-docs.js', () => {
     it('writes the downloaded docs', async () => {
         const file = path.join(env.tmp, 'docs', 'llms-full.txt')
         const urls = []
-        const bytes = await fetchDocs({ file, fetch: async (url) => { urls.push(url); return { ok: true, status: 200, text: async () => docs } } })
+        const fetch = async (url) => {
+            urls.push(url)
+            return { ok: true, status: 200, text: async () => docs }
+        }
+        const bytes = await fetchDocs({ file, fetch })
         expect(urls).toEqual([DOCS_URL])
         expect(bytes).toBe(20000)
         expect(await fs.readFile(file, 'utf8')).toBe(docs)

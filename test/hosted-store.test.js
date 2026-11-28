@@ -280,7 +280,8 @@ describe('createStore', () => {
             const tokens = store.issueTokens({ clientId: 'client-1', userId: 4242, grantId })
 
             expect(store.takeCode(code)).toBeNull()
-            expect(lines).toEqual([`replay detected: a used authorization code was sent again; revoked grant ${grantId} of client client-1 (2 tokens)`])
+            expect(lines).toEqual(['replay detected: a used authorization code was sent again; revoked ' +
+                `grant ${grantId} of client client-1 (2 tokens)`])
             expectNoSecrets(code, tokens.accessToken, tokens.refreshToken)
         })
 
@@ -378,7 +379,11 @@ describe('createStore', () => {
         expect(bytes).toContain(hashToken(tokens.accessToken))
         expect(bytes).toContain(hashToken(usedCode))
         expect(bytes).toContain(hashToken(rotated.refreshToken))
-        for (const secret of [GITHUB_USER.accessToken, GITHUB_USER.refreshToken, state, browserToken, code, usedCode, tokens.accessToken, tokens.refreshToken, rotated.refreshToken]) {
+        const secrets = [
+            GITHUB_USER.accessToken, GITHUB_USER.refreshToken, state, browserToken, code, usedCode,
+            tokens.accessToken, tokens.refreshToken, rotated.refreshToken,
+        ]
+        for (const secret of secrets) {
             expect(bytes).not.toContain(secret)
         }
     })

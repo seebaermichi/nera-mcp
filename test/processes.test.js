@@ -26,7 +26,8 @@ const config = fs.existsSync('fake.json') ? JSON.parse(fs.readFileSync('fake.jso
 fs.appendFileSync('calls.log', JSON.stringify({ command, args, browser: process.env.BROWSER ?? null }) + '\\n')
 const stayUp = () => setInterval(() => {}, 1000)
 if (config.grandchild) {
-    const child = spawn(process.execPath, ['-e', 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+    const ignoreTerm = 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)'
+    const child = spawn(process.execPath, ['-e', ignoreTerm], { stdio: 'ignore' })
     fs.writeFileSync('grandchild.pid', String(child.pid))
 }
 if (command === 'dev') {
@@ -45,7 +46,8 @@ if (command === 'publish') {
         process.exit(1)
     }
     if (config.publish === 'fail') {
-        console.log(JSON.stringify({ ok: false, error: 'The deploy failed', repository: 'octo/site', deploy: { hint: 'Fix the build, then publish again.' } }))
+        const deploy = { hint: 'Fix the build, then publish again.' }
+        console.log(JSON.stringify({ ok: false, error: 'The deploy failed', repository: 'octo/site', deploy }))
         process.exit(1)
     }
     if (config.publish === 'slow') {
@@ -139,7 +141,10 @@ describe('preview', () => {
         const second = await mcp.call('preview', { site: './site/' })
 
         expect(second.structuredContent).toEqual({ ...first.structuredContent, reused: true })
-        expect(textOf(second)).toMatch(/^The preview is running at http:\/\/localhost:\d+\/\. Give the user this address\. .*may need to reload the page/)
+        expect(textOf(second)).toMatch(new RegExp(
+            '^The preview is running at http:\\/\\/localhost:\\d+\\/\\. Give the user this address\\. ' +
+            '.*may need to reload the page',
+        ))
         expect(await callsLog()).toHaveLength(1)
     })
 
@@ -157,7 +162,9 @@ describe('preview', () => {
         const result = await mcp.call('preview', { site: 'site' })
 
         expect(result.isError).toBe(true)
-        expect(textOf(result)).toMatch(/^The preview of "site" stopped: ❌ Layout "pages\/missing.pug" not found\nCall validate/)
+        expect(textOf(result)).toMatch(
+            /^The preview of "site" stopped: ❌ Layout "pages\/missing.pug" not found\nCall validate/,
+        )
         // the dead run is not kept: the next call starts again
         await configure({ dev: 'serve' })
         expect((await mcp.call('preview', { site: 'site' })).isError).toBeFalsy()
@@ -273,7 +280,8 @@ describe('publish on a site whose CLI is too old', () => {
         const result = await mcp.call('publish', { site: 'site' })
 
         expect(result.isError).toBe(true)
-        expect(textOf(result)).toBe(`Publishing "site" ${runs} publish needs 1.27.0 or later. Run \`npm update\` in the site, then call publish again.`)
+        expect(textOf(result)).toBe(`Publishing "site" ${runs} publish needs 1.27.0 or later. Run \`npm update\` in ` +
+            'the site, then call publish again.')
         expect(processes.get(`publish:${env.site}`)).toBeUndefined()
         expect(await callsLog()).toEqual([])
     })

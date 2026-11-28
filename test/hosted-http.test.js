@@ -348,7 +348,9 @@ describe('/mcp', () => {
         const client = await connectClient(token)
         const result = await client.callTool({ name: 'list_sites', arguments: {} })
         expect(result.isError).toBe(true)
-        expect(result.content[0].text).toMatch(/The GitHub sign-in has expired\. Sign in again: remove the Nera connector/)
+        expect(result.content[0].text).toMatch(
+            /The GitHub sign-in has expired\. Sign in again: remove the Nera connector/,
+        )
         await client.close()
     })
 

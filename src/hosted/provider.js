@@ -127,7 +127,8 @@ export function createProvider({ store, github, resource, now = Date.now, log = 
     }
 
     /** True when a requested resource names a different one than the grant's. */
-    const otherResource = (requested, granted) => requested !== undefined && granted !== undefined && comparableResource(requested) !== comparableResource(granted)
+    const otherResource = (requested, granted) => requested !== undefined && granted !== undefined
+        && comparableResource(requested) !== comparableResource(granted)
 
     /**
      * The code's record when it belongs to this client and is still valid.
@@ -168,7 +169,8 @@ export function createProvider({ store, github, resource, now = Date.now, log = 
          */
         async authorize(client, params, res) {
             if (params.resource && comparableResource(params.resource) !== comparableResource(hostedResource)) {
-                throw new InvalidTargetError(`This server issues tokens only for ${hostedResource.href}; the requested resource is another one.`)
+                throw new InvalidTargetError(`This server issues tokens only for ${hostedResource.href}; the ` +
+                    'requested resource is another one.')
             }
             const { state, browserToken } = store.savePending({
                 clientId: client.client_id,
@@ -253,7 +255,9 @@ export function createProvider({ store, github, resource, now = Date.now, log = 
                 return
             }
             const { clientId, params } = pending
-            const fail = (error, description) => redirectToClient(res, params.redirectUri, { error, error_description: description, state: params.state })
+            const fail = (error, description) => redirectToClient(res, params.redirectUri, {
+                error, error_description: description, state: params.state,
+            })
 
             if (text('error')) {
                 if (text('error') === 'access_denied') fail('access_denied', 'The GitHub sign-in was cancelled.')
@@ -356,8 +360,11 @@ export function createProvider({ store, github, resource, now = Date.now, log = 
         async githubToken(userId) {
             const user = store.getGithubUser(userId)
             if (!user) throw new SignInRequiredError('No GitHub sign-in is saved for this user. Sign in again by reconnecting the Nera connector.')
-            if (user.accessTokenExpiresAt === undefined || user.accessTokenExpiresAt > seconds() + GITHUB_REFRESH_MARGIN) return user.accessToken
-            if (!user.refreshToken || (user.refreshTokenExpiresAt !== undefined && user.refreshTokenExpiresAt <= seconds())) {
+            const fresh = user.accessTokenExpiresAt === undefined
+                || user.accessTokenExpiresAt > seconds() + GITHUB_REFRESH_MARGIN
+            if (fresh) return user.accessToken
+            const refreshExpired = user.refreshTokenExpiresAt !== undefined && user.refreshTokenExpiresAt <= seconds()
+            if (!user.refreshToken || refreshExpired) {
                 throw new SignInRequiredError('The GitHub sign-in has expired. Sign in again: remove the Nera connector in your AI assistant and connect it once more.')
             }
             if (!refreshing.has(user.id)) {

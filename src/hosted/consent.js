@@ -22,14 +22,23 @@ export const CONSENT_PATH = '/oauth/consent'
 export const CONSENT_COOKIE = '__Host-nera-consent'
 
 const STYLE = `
-body { font: 16px/1.5 system-ui, sans-serif; max-width: 32rem; margin: 3rem auto; padding: 0 1rem; color: #1f2328; background: #fff; }
+body {
+    font: 16px/1.5 system-ui, sans-serif; max-width: 32rem; margin: 3rem auto; padding: 0 1rem;
+    color: #1f2328; background: #fff;
+}
 h1 { font-size: 1.4rem; }
 .client { font-weight: 600; overflow-wrap: anywhere; }
 .host { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
 .actions { display: flex; gap: 0.75rem; margin-top: 2rem; }
-button { font: inherit; padding: 0.5rem 1.25rem; border-radius: 6px; border: 1px solid #d0d7de; background: #f6f8fa; cursor: pointer; }
+button {
+    font: inherit; padding: 0.5rem 1.25rem; border-radius: 6px; border: 1px solid #d0d7de;
+    background: #f6f8fa; cursor: pointer;
+}
 button[value="approve"] { background: #1f883d; border-color: #1f883d; color: #fff; }
-@media (prefers-color-scheme: dark) { body { color: #e6edf3; background: #0d1117; } button { background: #21262d; border-color: #30363d; color: #e6edf3; } }
+@media (prefers-color-scheme: dark) {
+    body { color: #e6edf3; background: #0d1117; }
+    button { background: #21262d; border-color: #30363d; color: #e6edf3; }
+}
 `
 
 /** The page allows its own inline style block and nothing else; no framing. */
@@ -89,8 +98,10 @@ export function renderConsentPage({ clientName, clientId, redirectUri, state, cs
 <body>
 <h1>Connect an application to Nera?</h1>
 <p><span class="client">${escapeHtml(name)}</span> wants to work on your Nera sites with your GitHub account.</p>
-<p>After you approve and sign in with GitHub, you are sent back to <span class="host">${escapeHtml(redirectTarget(redirectUri))}</span>.</p>
-<p>The name is chosen by the application itself. Approve only if you started this connection from your AI assistant just now and you recognise that address.</p>
+<p>After you approve and sign in with GitHub, you are sent back to \
+<span class="host">${escapeHtml(redirectTarget(redirectUri))}</span>.</p>
+<p>The name is chosen by the application itself. Approve only if you started this connection from your AI assistant \
+just now and you recognise that address.</p>
 <form method="post" action="${escapeHtml(action)}">
 <input type="hidden" name="state" value="${escapeHtml(state)}">
 <input type="hidden" name="csrf_token" value="${escapeHtml(csrfToken)}">
@@ -126,7 +137,9 @@ export function readConsentCookie(header) {
     if (typeof header !== 'string') return undefined
     for (const part of header.split(';')) {
         const separator = part.indexOf('=')
-        if (separator !== -1 && part.slice(0, separator).trim() === CONSENT_COOKIE) return part.slice(separator + 1).trim() || undefined
+        if (separator !== -1 && part.slice(0, separator).trim() === CONSENT_COOKIE) {
+            return part.slice(separator + 1).trim() || undefined
+        }
     }
     return undefined
 }

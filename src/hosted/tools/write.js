@@ -27,7 +27,8 @@ const messageInput = z
     .describe('The commit message: one line saying what the change does, e.g. "Add the about page" or "Fix a typo on the home page". Each call makes one commit with it.')
 
 /** What every successful write tells the model to do next. */
-const NEXT = `Nothing is live yet: the change waits on the draft branch ${DRAFT_BRANCH}. Call validate to check the site, then publish to put the draft live.`
+const NEXT = `Nothing is live yet: the change waits on the draft branch ${DRAFT_BRANCH}. Call validate to check the ` +
+    'site, then publish to put the draft live.'
 
 /**
  * Refuses a path the repository's tree cannot take as a file: one below a
@@ -44,7 +45,8 @@ export function refuseBlockedPath(entries, file) {
         const ancestor = segments.slice(0, i).join('/')
         const entry = entries.find((candidate) => candidate.path === ancestor)
         if (entry?.mode === SYMLINK_MODE) {
-            throw new ToolError(`"${file}" is below ${ancestor}, which is a symbolic link; these tools do not follow links.`)
+            throw new ToolError(`"${file}" is below ${ancestor}, which is a symbolic link; these ` +
+                'tools do not follow links.')
         }
         if (entry?.type === 'blob') {
             throw new ToolError(`"${file}" is below ${ancestor}, which is a file, not a folder.`)
@@ -93,7 +95,14 @@ export function registerHostedWriteTools(server, { repos }) {
 
     server.registerTool('write_page', {
         title: 'Create or update a page',
-        description: `Creates a page of a Nera site in a GitHub repository, or replaces an existing one, as one commit on the draft branch ${DRAFT_BRANCH} (created from main on the first change; nothing goes live until publish). \`frontmatter\` becomes the YAML block at the top of the file and must contain \`layout\` (the Pug layout under the theme's views folder that renders the page, e.g. \`pages/default.pug\` — read an existing page to see which layouts the site uses); \`title\` and \`description\` are usual too. Keys you leave out are removed; comments and quoting of unchanged keys are kept. \`body\` is the Markdown content; leave it out to keep the existing body. Afterwards call validate, then publish.`,
+        description: 'Creates a page of a Nera site in a GitHub repository, or replaces an existing one, as one ' +
+            `commit on the draft branch ${DRAFT_BRANCH} (created from main on the first change; nothing goes live ` +
+            'until publish). `frontmatter` becomes the YAML block at the top of the file and must contain ' +
+            '`layout` (the Pug layout under the theme\'s views folder that renders the page, e.g. ' +
+            '`pages/default.pug` — read an existing page to see which layouts the site uses); `title` and ' +
+            '`description` are usual too. Keys you leave out are removed; comments and quoting of unchanged keys ' +
+            'are kept. `body` is the Markdown content; leave it out to keep the existing body. Afterwards call ' +
+            'validate, then publish.',
         inputSchema: {
             site: hostedSiteInput,
             path: pageInput,
@@ -112,7 +121,8 @@ export function registerHostedWriteTools(server, { repos }) {
         refuseBlockedPath(tree.entries, file)
         const { current, commit } = await commitToDraft(target, file, 'a page', (existing) => {
             if (existing?.content === null) {
-                throw new ToolError(`The page "${file}" is ${existing.size} bytes, more than the ${MAX_READ_BYTES} bytes write_page edits.`)
+                throw new ToolError(`The page "${file}" is ${existing.size} bytes, more than the ${MAX_READ_BYTES} ` +
+                    'bytes write_page edits.')
             }
             return composePage(existing ? existing.content.toString('utf8') : null, frontmatter, body)
         }, message)
@@ -125,7 +135,12 @@ export function registerHostedWriteTools(server, { repos }) {
 
     server.registerTool('write_file', {
         title: 'Create or update a site file',
-        description: `Creates or replaces a text file of a Nera site in a GitHub repository, as one commit on the draft branch ${DRAFT_BRANCH} (created from main on the first change; nothing goes live until publish): configuration (\`config/app.yaml\`, \`config/<plugin>.yaml\`), Pug templates (\`theme/views/…\`), styles and scripts (\`assets/…\`). Pages (Markdown in the pages folder) go through write_page instead; the output folder (\`public/\`) is rebuilt on every build, so nothing is written there. Afterwards call validate, then publish.`,
+        description: 'Creates or replaces a text file of a Nera site in a GitHub repository, as one commit on the ' +
+            `draft branch ${DRAFT_BRANCH} (created from main on the first change; nothing goes live until publish): ` +
+            'configuration (`config/app.yaml`, `config/<plugin>.yaml`), Pug templates (`theme/views/…`), ' +
+            'styles and scripts (`assets/…`). Pages (Markdown in the pages folder) go through write_page instead; ' +
+            'the output folder (`public/`) is rebuilt on every build, so nothing is written there. Afterwards call ' +
+            'validate, then publish.',
         inputSchema: {
             site: hostedSiteInput,
             path: fileInput,
@@ -141,7 +156,8 @@ export function registerHostedWriteTools(server, { repos }) {
         const { folders, tree } = await siteModel(target)
         const distFolder = repoFolder(folders.dist, 'dist')
         if (file === distFolder || file.startsWith(`${distFolder}/`)) {
-            throw new ToolError(`"${file}" is in the output folder (${distFolder}/), which every build deletes and recreates. Change the page, template or asset it is built from instead.`)
+            throw new ToolError(`"${file}" is in the output folder (${distFolder}/), which every build deletes and ` +
+                'recreates. Change the page, template or asset it is built from instead.')
         }
         const pagesFolder = repoFolder(folders.pages, 'pages')
         if (file.startsWith(`${pagesFolder}/`) && path.posix.extname(file) === '.md') {
@@ -158,7 +174,9 @@ export function registerHostedWriteTools(server, { repos }) {
 
     server.registerTool('delete_page', {
         title: 'Delete a page',
-        description: `Deletes one page (a Markdown file in the pages folder) of a Nera site in a GitHub repository, as one commit on the draft branch ${DRAFT_BRANCH} (nothing goes live until publish). Links to it from other pages or the navigation are not changed — check them with validate afterwards, then publish.`,
+        description: 'Deletes one page (a Markdown file in the pages folder) of a Nera site in a GitHub repository, ' +
+            `as one commit on the draft branch ${DRAFT_BRANCH} (nothing goes live until publish). Links to it from ` +
+            'other pages or the navigation are not changed — check them with validate afterwards, then publish.',
         inputSchema: { site: hostedSiteInput, path: pageInput, message: messageInput },
         annotations: { destructiveHint: true },
     }, hostedTool(async ({ site, path: page, message }) => {
@@ -170,7 +188,8 @@ export function registerHostedWriteTools(server, { repos }) {
         requirePagePath(file, folders)
         const { commit } = await commitToDraft(target, file, 'a page', (existing) => {
             if (existing === null) {
-                throw new ToolError(`The page "${file}" does not exist in ${target.site}. Call get_site for the list of pages.`)
+                throw new ToolError(`The page "${file}" does not exist in ${target.site}. Call ` +
+                    'get_site for the list of pages.')
             }
             return null
         }, message)

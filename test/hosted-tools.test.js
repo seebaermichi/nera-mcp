@@ -85,7 +85,8 @@ describe('resources and prompts', () => {
         const dir = tempDir('nera-mcp-hosted-docs-')
         writeFiles(dir, { 'llms-full.txt': '# Nera\n\nAll the docs.\n' })
         const objects = [{ package: { name: '@nera-static/plugin-feed', version: '1.0.0', description: 'Atom feed' } }]
-        const client = await connectBare({ docsFile: `${dir}/llms-full.txt`, fetch: async () => ({ ok: true, status: 200, json: async () => ({ objects }) }) })
+        const fetch = async () => ({ ok: true, status: 200, json: async () => ({ objects }) })
+        const client = await connectBare({ docsFile: `${dir}/llms-full.txt`, fetch })
         const docs = await client.readResource({ uri: 'nera://docs/llms-full.txt' })
         expect(docs.contents).toEqual([{ uri: 'nera://docs/llms-full.txt', mimeType: 'text/markdown', text: '# Nera\n\nAll the docs.\n' }])
         const plugins = await client.readResource({ uri: 'nera://catalog/plugins' })
@@ -362,7 +363,8 @@ describe('the sign-in and GitHub failures', () => {
         await session.close()
         session = await connect({ githubToken: async () => { throw new SignInRequiredError('The GitHub sign-in has expired. Sign in again: remove the Nera connector in your AI assistant and connect it once more.') } })
         for (const [name, args] of [['list_sites', {}], ['get_site', { site: SITE }], ['read_file', { site: SITE, path: 'config/app.yaml' }]]) {
-            expectError(await session.call(name, args), /sign-in has expired\. Sign in again: remove the Nera connector/)
+            const result = await session.call(name, args)
+            expectError(result, /sign-in has expired\. Sign in again: remove the Nera connector/)
         }
     })
 

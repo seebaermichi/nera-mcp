@@ -238,7 +238,10 @@ describe('validate', () => {
             [themedSite(undefined, { 'package-lock.json': '{ not json' }), /package-lock\.json is not valid JSON/],
             ...['git+ssh://git@github.com/acme/theme.git', 'github:acme/theme', 'https://evil.example/theme.tgz', 'file:../outside', 'npm:other@^1.0.0'].map((spec) => [
                 themedSite({ name: 'my-site', dependencies: { [THEME]: spec } }),
-                /The theme @nera-static\/theme-blog in package\.json \(dependencies\) is ".*", which is not a version range or tag of the npm registry/,
+                new RegExp(
+                    'The theme @nera-static\\/theme-blog in package\\.json \\(dependencies\\) is ".*", which is ' +
+                    'not a version range or tag of the npm registry',
+                ),
             ]),
         ]) {
             await useTarball(files)
@@ -398,7 +401,10 @@ describe('validate', () => {
         await registry.publish(THEME, '1.0.0', { ...THEME_FILES, 'views/pages/default.pug': 'include ../../../../../../../../../outside/server.pug\n' })
         await useTarball(themedSite())
         const themed = await session.call('validate', { site: SITE })
-        expectError(themed, /line 1 of node_modules\/@nera-static\/theme-blog\/views\/pages\/default\.pug .* points outside/)
+        expectError(
+            themed,
+            /line 1 of node_modules\/@nera-static\/theme-blog\/views\/pages\/default\.pug .* points outside/,
+        )
         expect(JSON.stringify(themed)).not.toContain(SECRET)
         await expectNoCheckout()
     })

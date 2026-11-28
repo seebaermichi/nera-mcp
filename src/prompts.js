@@ -35,11 +35,15 @@ export function registerPrompts(server) {
 ${ABOUT_NERA}
 
 Steps:
-1. Call list_sites. If a site for this business already exists, ask me whether to work on it instead of creating a new one.
+1. Call list_sites. If a site for this business already exists, ask me whether to work on it \
+instead of creating a new one.
 2. Call list_starters and pick the \`business\` starter (or \`portfolio\` if the business shows its work in pictures).
 3. Call create_site with that starter, a short lowercase folder name${folder ? ` (\`${folder}\`)` : ''}, the business name as \`title\` and the site language as \`lang\`.
-4. Call get_site, then read_page on each sample page and rewrite it with write_page for my business, keeping each page's \`layout\` in its frontmatter. Ask me for facts you do not know (address, opening hours, services, prices) instead of inventing them; leave a clear placeholder where I must fill something in.
-5. Fill in the imprint and privacy pages' placeholders only with what I told you, and tell me which legal details are still missing.
+4. Call get_site, then read_page on each sample page and rewrite it with write_page for my business, keeping each \
+page's \`layout\` in its frontmatter. Ask me for facts you do not know (address, opening hours, services, prices) \
+instead of inventing them; leave a clear placeholder where I must fill something in.
+5. Fill in the imprint and privacy pages' placeholders only with what I told you, and tell me which legal details are \
+still missing.
 6. ${VALIDATE_AND_PREVIEW}
 7. Tell me which pages exist and that put_site_online publishes the site when I am happy with it.`))
 
@@ -59,7 +63,8 @@ Steps:
 2. Call list_starters and pick the \`blog\` starter.
 3. Call create_site with it, a short lowercase folder name${folder ? ` (\`${folder}\`)` : ''}, the blog's name as \`title\` and its language as \`lang\`.
 4. Call get_site and read_page on one sample post to see the frontmatter a post uses (title, date, tags, layout).
-5. Replace the sample posts with write_page: one first post on my topic, written with me, using the same frontmatter fields and \`layout\`; delete the other samples with delete_page once I agree. Update the home and about pages.
+5. Replace the sample posts with write_page: one first post on my topic, written with me, using the same frontmatter \
+fields and \`layout\`; delete the other samples with delete_page once I agree. Update the home and about pages.
 6. ${VALIDATE_AND_PREVIEW}
 7. Tell me how to add the next post (the add_page prompt does it) and that put_site_online publishes the blog.`))
 
@@ -76,9 +81,12 @@ ${ABOUT_NERA}
 
 Steps:
 1. ${site ? `Call get_site with site \`${site}\`.` : 'Call list_sites; if there is more than one site, ask me which one. Then call get_site.'} Read the site's AGENTS.md resource (\`nera://site/<site>/AGENTS.md\`) if it has one.
-2. Call read_page on an existing page of the same kind (a post for a post, a normal page otherwise) and copy its frontmatter fields and \`layout\`.
-3. Choose a file name that fits the site's other pages (lowercase, hyphens, \`.md\`, in the same folder as its siblings) and write the page with write_page. Ask me for content you do not know.
-4. If the site has a navigation config (e.g. config/navigation.yaml, see get_site's plugins and read_file), add the page there when it belongs in the menu, with write_file.
+2. Call read_page on an existing page of the same kind (a post for a post, a normal page otherwise) and copy its \
+frontmatter fields and \`layout\`.
+3. Choose a file name that fits the site's other pages (lowercase, hyphens, \`.md\`, in the same folder as its \
+siblings) and write the page with write_page. Ask me for content you do not know.
+4. If the site has a navigation config (e.g. config/navigation.yaml, see get_site's plugins and read_file), add the \
+page there when it belongs in the menu, with write_file.
 5. ${VALIDATE_AND_PREVIEW}`))
 
     server.registerPrompt('put_site_online', {
@@ -91,9 +99,13 @@ ${ABOUT_NERA}
 
 Steps:
 1. ${site ? `Use site \`${site}\`.` : 'Call list_sites; if there is more than one site, ask me which one.'}
-2. Call validate and fix every error; then call build with \`check: true\` and tell me about accessibility, privacy and legal findings (an imprint and a privacy page are required for many sites, e.g. in Germany). Fix what you can with my consent.
-3. Call publish for the site. It returns a short code and a GitHub web address: give me both and ask me to open the address, sign in to GitHub (or create a free account) and enter the code. Never ask me for a password or token.
-4. After I confirm, call publish again for the same site until it reports the result, and give me the address where the site is now online. Tell me that later changes go online by calling publish again.`))
+2. Call validate and fix every error; then call build with \`check: true\` and tell me about accessibility, privacy \
+and legal findings (an imprint and a privacy page are required for many sites, e.g. in Germany). Fix what you can with \
+my consent.
+3. Call publish for the site. It returns a short code and a GitHub web address: give me both and ask me to open the \
+address, sign in to GitHub (or create a free account) and enter the code. Never ask me for a password or token.
+4. After I confirm, call publish again for the same site until it reports the result, and give me the address where \
+the site is now online. Tell me that later changes go online by calling publish again.`))
 }
 
 /** What the hosted prompts add: the site is a GitHub repository and changes wait on a draft. */
@@ -126,9 +138,12 @@ ${ABOUT_HOSTED}
 
 Steps:
 1. ${site ? `Call get_site with site \`${site}\`.` : 'Call list_sites; if there is more than one site, ask me which one. Then call get_site.'} Read the site's AGENTS.md with read_file if it has one.
-2. Call read_page on an existing page of the same kind (a post for a post, a normal page otherwise) and copy its frontmatter fields and \`layout\`.
-3. Choose a file name that fits the site's other pages (lowercase, hyphens, \`.md\`, in the same folder as its siblings) and write the page with write_page, with a short commit message. Ask me for content you do not know.
-4. If the site has a navigation config (e.g. config/navigation.yaml, see get_site's plugins and read_file), add the page there when it belongs in the menu, with write_file.
+2. Call read_page on an existing page of the same kind (a post for a post, a normal page otherwise) and copy its \
+frontmatter fields and \`layout\`.
+3. Choose a file name that fits the site's other pages (lowercase, hyphens, \`.md\`, in the same folder as its \
+siblings) and write the page with write_page, with a short commit message. Ask me for content you do not know.
+4. If the site has a navigation config (e.g. config/navigation.yaml, see get_site's plugins and read_file), add the \
+page there when it belongs in the menu, with write_file.
 5. ${VALIDATE_AND_PUBLISH}`))
 
     server.registerPrompt('put_site_online', {
@@ -144,6 +159,9 @@ ${ABOUT_HOSTED}
 Steps:
 1. ${site ? `Use site \`${site}\`.` : 'Call list_sites; if there is more than one site, ask me which one.'} Call preview to see the live address, the last deploy and how many changes wait unpublished.
 2. Call validate and fix every error with write_page or write_file; tell me what you changed.
-3. Call publish for the site. It merges the draft into main in one push and returns the deploy run and the address. If it reports that the repository has no deploy workflow, tell me to run \`nera publish\` once in the site on my computer, which sets it up.
-4. Call preview after a minute or two and tell me whether the deploy succeeded and where the site is live. Tell me that later changes go live by calling publish again.`))
+3. Call publish for the site. It merges the draft into main in one push and returns the deploy run and the address. If \
+it reports that the repository has no deploy workflow, tell me to run \`nera publish\` once in the site on my \
+computer, which sets it up.
+4. Call preview after a minute or two and tell me whether the deploy succeeded and where the site is live. Tell me \
+that later changes go live by calling publish again.`))
 }

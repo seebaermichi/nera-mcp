@@ -38,8 +38,10 @@ const ACTIONS = {
 }
 
 const INSTRUCTIONS = {
-    github_sign_in: ({ code, url }) => `Ask the user to open ${url} and enter the code ${code}, then call publish again.`,
-    github_app_install: ({ url }) => `Ask the user to open ${url} and install the Nera Static app on their GitHub account, then call publish again.`,
+    github_sign_in: ({ code, url }) => `Ask the user to open ${url} and enter the code ${code}, ` +
+        'then call publish again.',
+    github_app_install: ({ url }) => `Ask the user to open ${url} and install the Nera Static app on their GitHub ` +
+        'account, then call publish again.',
     netlify_sign_in: ({ url }) => `Ask the user to open ${url} and choose "Authorize", then call publish again.`,
 }
 
@@ -192,7 +194,8 @@ export function registerLongRunningTools(server, ctx) {
             const stopped = await ctx.processes.stop(key)
             return ok(
                 { site: resolved.site, stopped },
-                stopped ? `Stopped the preview of "${resolved.site}".` : `No preview of "${resolved.site}" was running.`,
+                stopped ? `Stopped the preview of "${resolved.site}".` : `No preview of "${resolved.site}" ` +
+                    'was running.',
             )
         }
 
@@ -212,7 +215,8 @@ export function registerLongRunningTools(server, ctx) {
         const url = previewUrl(run.stdout)
         if (run.exited) {
             ctx.processes.forget(key)
-            throw new ToolError(`The preview of "${resolved.site}" stopped: ${failureText(run)}\nCall validate to find the cause, fix it, then call preview again.`)
+            throw new ToolError(`The preview of "${resolved.site}" stopped: ${failureText(run)}\nCall validate to ` +
+                'find the cause, fix it, then call preview again.')
         }
         if (!url) {
             await ctx.processes.stop(key)
@@ -243,7 +247,8 @@ export function registerLongRunningTools(server, ctx) {
             const version = neraVersion(resolved.dir)
             if (!satisfiesFloor(version, PUBLISH_CLI_FLOOR)) {
                 const runs = version ? `@nera-static/nera ${version}` : 'a @nera-static/nera whose version cannot be read'
-                throw new ToolError(`Publishing "${resolved.site}" runs ${runs}; publish needs ${PUBLISH_CLI_FLOOR} or later. Run \`npm update\` in the site, then call publish again.`)
+                throw new ToolError(`Publishing "${resolved.site}" runs ${runs}; publish needs ${PUBLISH_CLI_FLOOR} ` +
+                    'or later. Run `npm update` in the site, then call publish again.')
             }
             run = ctx.processes.start(key, 'nera', publishArgs(options), { cwd: resolved.dir })
         }

@@ -1,12 +1,12 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { addPlugin as neraAddPlugin, createSite as neraCreateSite } from '@nera-static/nera'
-import pkg from '../package.json' with { type: 'json' }
 import { registerCatalogTools } from './catalog.js'
 import { realRoot } from './paths.js'
 import { createProcesses } from './processes.js'
 import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
 import { createRunner } from './runner.js'
+import { SERVER_INFO } from './server-info.js'
 import { registerCliTools } from './tools/cli.js'
 import { registerFileTools } from './tools/files.js'
 import { registerLongRunningTools } from './tools/long-running.js'
@@ -29,10 +29,19 @@ import { registerSiteTools } from './tools/sites.js'
  * @returns {Promise<McpServer>}
  * @throws {import('./paths.js').PathError} when `root` does not exist or is not a folder
  */
-export async function createServer({ root, runner = createRunner(), createSite = neraCreateSite, addPlugin = neraAddPlugin, fetch = globalThis.fetch, docsFile, processes = createProcesses(), timing }) {
+export async function createServer({
+    root,
+    runner = createRunner(),
+    createSite = neraCreateSite,
+    addPlugin = neraAddPlugin,
+    fetch = globalThis.fetch,
+    docsFile,
+    processes = createProcesses(),
+    timing,
+}) {
     const ctx = { root: await realRoot(root), runner, createSite, addPlugin, fetch, docsFile, processes, timing }
     const server = new McpServer(
-        { name: pkg.name, version: pkg.version },
+        { ...SERVER_INFO },
         {
             instructions: `Tools for Nera, a static site generator: a site is Markdown pages (pages/) rendered through Pug layouts into plain HTML. You work in ${ctx.root}. Start with list_sites; read get_site before editing a site. The prompts walk through whole tasks, the nera://docs/llms-full.txt resource holds the full documentation.`,
         },
@@ -48,7 +57,8 @@ export async function createServer({ root, runner = createRunner(), createSite =
     // call, which stops the short commands through their signal; the
     // long-running children are stopped here.
     server.server.onclose = () => {
-        processes.stopAll().catch((error) => console.error(`Stopping the preview and publish processes failed: ${error.message}`))
+        processes.stopAll().catch((error) => console.error('Stopping the preview and publish processes ' +
+            `failed: ${error.message}`))
     }
     return server
 }

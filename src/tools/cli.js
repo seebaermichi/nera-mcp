@@ -58,7 +58,9 @@ async function starterArg(ctx, starter) {
         const real = await resolveInRoot(ctx.root, starter, { label: 'starter folder' })
         return `./${relativeTo(ctx.root, real)}`
     }
-    throw new ToolError(`Invalid starter "${starter}". Use a starter name from list_starters (e.g. \`blog\`), a package name (\`@nera-static/starter-blog\`), a GitHub repository (\`github:owner/repo\`) or a starter folder inside the root (\`./my-starter\`).`)
+    throw new ToolError(`Invalid starter "${starter}". Use a starter name from list_starters (e.g. \`blog\`), a ` +
+        'package name (`@nera-static/starter-blog`), a GitHub repository (`github:owner/repo`) or a starter ' +
+        'folder inside the root (`./my-starter`).')
 }
 
 /**
@@ -76,7 +78,9 @@ function addPluginPackage(spec) {
         return pluginPackage(spec)
     } catch (error) {
         if (!(error instanceof TypeError)) throw error
-        throw new ToolError(`"${spec}" is not a Nera plugin. Pass an official plugin as \`@nera-static/plugin-<name>\`, \`plugin-<name>\` or just \`<name>\` (e.g. \`sitemap\`); call list_plugins for the catalog.`)
+        throw new ToolError(`"${spec}" is not a Nera plugin. Pass an official plugin as ` +
+            '`@nera-static/plugin-<name>`, `plugin-<name>` or just `<name>` (e.g. `sitemap`); call ' +
+            'list_plugins for the catalog.')
     }
 }
 
@@ -100,14 +104,17 @@ export function registerCliTools(server, ctx) {
     }, tool(async ({ name, starter, theme, title, lang }, { signal }) => {
         const inRoot = name === '.' || name === './'
         if (!inRoot && !SITE_FOLDER.test(name)) {
-            throw new ToolError(`Invalid site folder "${name}". Use one folder name made of letters, digits, \`.\`, \`-\` and \`_\`, starting with a letter or digit (e.g. \`my-site\`), or \`.\` for the root itself.`)
+            throw new ToolError(`Invalid site folder "${name}". Use one folder name made of letters, digits, \`.\`, ` +
+                '`-` and `_`, starting with a letter or digit (e.g. `my-site`), or `.` for the root itself.')
         }
         const target = await resolveInRoot(ctx.root, inRoot ? '.' : name, { label: 'site folder' })
         if (!inRoot && await exists(target)) {
-            throw new ToolError(`"${name}" already exists in ${ctx.root}. Choose another name, or call list_sites to work on an existing site.`)
+            throw new ToolError(`"${name}" already exists in ${ctx.root}. Choose another name, or call list_sites to ` +
+                'work on an existing site.')
         }
         if (theme !== undefined && !PACKAGE_SPEC.test(theme)) {
-            throw new ToolError(`Invalid theme "${theme}". Use a theme name from list_themes (e.g. \`blog\`) or a package name (\`@nera-static/theme-blog\`).`)
+            throw new ToolError(`Invalid theme "${theme}". Use a theme name from list_themes (e.g. \`blog\`) or a ` +
+                'package name (`@nera-static/theme-blog`).')
         }
 
         const spec = starter === undefined ? undefined : await starterArg(ctx, starter)
@@ -130,7 +137,10 @@ export function registerCliTools(server, ctx) {
             // rerun there); after anything else, an abort included,
             // createSite has removed a new folder again.
             if (!signal.aborted && typeof error.code === 'number' && await exists(path.join(target, 'package.json'))) {
-                throw new ToolError(`The files of the site "${site}" are written, but installing its packages failed: ${error.message}\nnpm's own output is in the server's log. Fix what npm reports (often the network connection), then run \`npm install\` in that folder, or call create_site again with another name.`)
+                throw new ToolError(`The files of the site "${site}" are written, but installing its packages ` +
+                    `failed: ${error.message}\nnpm's own output is in the server's log. Fix what npm reports (often ` +
+                    'the network connection), then run `npm install` in that folder, or call create_site again ' +
+                    'with another name.')
             }
             throw new ToolError(`Creating the site failed: ${error.message}`)
         }
@@ -138,8 +148,10 @@ export function registerCliTools(server, ctx) {
         return ok(
             { site, log: tail(lines.join('\n')), firstSteps },
             firstSteps
-                ? `Created the Nera site "${site}". Its starter suggests first steps (in firstSteps); follow them, starting with get_site with site "${site}".`
-                : `Created the Nera site "${site}". Call get_site with site "${site}" to see its pages, then edit them with write_page.`,
+                ? `Created the Nera site "${site}". Its starter suggests first steps (in firstSteps); follow them, ` +
+                    `starting with get_site with site "${site}".`
+                : `Created the Nera site "${site}". Call get_site with site "${site}" to see its pages, then ` +
+                    'edit them with write_page.',
         )
     }))
 
@@ -209,12 +221,15 @@ export function registerCliTools(server, ctx) {
         const lines = []
         let added
         try {
-            added = await ctx.addPlugin(pkg, { cwd: resolved.dir, signal, env: childEnv(), log: (line) => lines.push(line) })
+            const log = (line) => lines.push(line)
+            added = await ctx.addPlugin(pkg, { cwd: resolved.dir, signal, env: childEnv(), log })
         } catch (error) {
             // A command that ran and failed (npm install, the template
             // script) carries its exit code; its own output is not captured.
             const childFailed = !signal.aborted && typeof error.cause?.code === 'number'
-            throw new ToolError(childFailed ? `${error.message}\nThe command's own output is in the server's log. Fix what it reports (for npm often the network connection), then call add_plugin again.` : error.message)
+            throw new ToolError(childFailed ? `${error.message}\nThe command's own output is in the server's log. ` +
+                'Fix what it reports (for npm often the network connection), ' +
+                'then call add_plugin again.' : error.message)
         }
 
         const { config, templates } = added

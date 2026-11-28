@@ -87,7 +87,9 @@ export function createGitHubClient({
             accessToken: body.access_token,
             accessTokenExpiresAt: body.expires_in ? issuedAt + Number(body.expires_in) : undefined,
             refreshToken: body.refresh_token || undefined,
-            refreshTokenExpiresAt: body.refresh_token_expires_in ? issuedAt + Number(body.refresh_token_expires_in) : undefined,
+            refreshTokenExpiresAt: body.refresh_token_expires_in
+                ? issuedAt + Number(body.refresh_token_expires_in)
+                : undefined,
         }
     }
 
@@ -149,7 +151,8 @@ export function createGitHubClient({
             }
             const body = await response.json().catch(() => ({}))
             if (!response.ok || body.id === undefined || !body.login) {
-                throw new GitHubError(`GitHub did not return the signed-in user (HTTP ${response.status}).`, { status: response.status })
+                throw new GitHubError('GitHub did not return the signed-in user ' +
+                    `(HTTP ${response.status}).`, { status: response.status })
             }
             return { id: String(body.id), login: body.login }
         },

@@ -136,12 +136,13 @@ describe('registry failures', () => {
         const result = await mcp.call('list_starters')
         expect(result.isError).toBeUndefined()
         expect(BUNDLED_STARTERS.length).toBeGreaterThan(0)
-        expect(result.structuredContent.starters).toEqual(BUNDLED_STARTERS.map(({ name, package: pkg }) => expect.objectContaining({
+        const bundled = BUNDLED_STARTERS.map(({ name, package: pkg }) => expect.objectContaining({
             name,
             package: pkg,
             version: null,
             official: true,
-        })))
+        }))
+        expect(result.structuredContent.starters).toEqual(bundled)
         expect(textOf(result)).toMatch(/create_site/)
     })
 

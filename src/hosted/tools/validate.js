@@ -25,7 +25,13 @@ export function registerHostedValidateTool(server, { repos, userId, checkouts, v
 
     server.registerTool('validate', {
         title: 'Validate a Nera site',
-        description: `Checks a Nera site in a GitHub repository the way the build will read it, on the draft branch ${DRAFT_BRANCH} when it exists (your unpublished changes), else on main: config/app.yaml and page frontmatter parse, every page has a \`layout\` that exists, every Pug include resolves, the theme is found. Returns one record per finding (\`file\`, \`line\`, \`severity\` error|warning, \`rule\`, \`message\` with the fix). Call it after write_page, write_file or delete_page; fix every error, then call publish. It takes a few seconds: the repository is downloaded for the check, plus the theme package when config/app.yaml names one (nothing is installed or run).`,
+        description: 'Checks a Nera site in a GitHub repository the way the build will read it, on the draft ' +
+            `branch ${DRAFT_BRANCH} when it exists (your unpublished changes), else on main: config/app.yaml and ` +
+            'page frontmatter parse, every page has a `layout` that exists, every Pug include resolves, the theme ' +
+            'is found. Returns one record per finding (`file`, `line`, `severity` error|warning, `rule`, ' +
+            '`message` with the fix). Call it after write_page, write_file or delete_page; fix every error, then ' +
+            'call publish. It takes a few seconds: the repository is downloaded for the check, plus the theme ' +
+            'package when config/app.yaml names one (nothing is installed or run).',
         inputSchema: { site: hostedSiteInput },
         annotations: { readOnlyHint: true },
     }, hostedTool(async ({ site }, { signal }) => {
@@ -37,7 +43,8 @@ export function registerHostedValidateTool(server, { repos, userId, checkouts, v
         )
         const counts = countBySeverity(results)
         const text = results.length
-            ? `"${target.site}" (${target.branch}) has ${counts.errors} error(s) and ${counts.warnings} warning(s); each message says how to fix it.`
+            ? `"${target.site}" (${target.branch}) has ${counts.errors} error(s) and ${counts.warnings} warning(s); ` +
+                'each message says how to fix it.'
             : `"${target.site}" (${target.branch}) is valid.${target.draft.exists ? ' Call publish to put the draft live.' : ''}`
         return ok({ site: target.site, branch: target.branch, ok: !hasErrors(results), counts, results }, text)
     }))

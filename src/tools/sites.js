@@ -86,7 +86,8 @@ export async function resolveSite(ctx, site) {
     const dir = await resolveInRoot(ctx.root, site, { label: 'site' })
     const pkg = await readPackage(dir)
     if (!isNeraSite(pkg)) {
-        throw new ToolError(`"${site}" is not a Nera site: it has no package.json that depends on ${CLI_PACKAGE}. Call list_sites to see the sites under the root, or create_site to make one.`)
+        throw new ToolError(`"${site}" is not a Nera site: it has no package.json that depends on ${CLI_PACKAGE}. ` +
+            'Call list_sites to see the sites under the root, or create_site to make one.')
     }
     return { dir, site: relativeTo(ctx.root, dir), pkg }
 }

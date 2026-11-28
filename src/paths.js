@@ -30,11 +30,13 @@ export async function realRoot(root) {
     try {
         real = await fs.realpath(path.resolve(root))
     } catch {
-        throw new PathError(`Root folder "${root}" does not exist. Create it, or start the server with --root pointing at an existing folder.`)
+        throw new PathError(`Root folder "${root}" does not exist. Create it, or start the server with --root ` +
+            'pointing at an existing folder.')
     }
     const stat = await fs.stat(real)
     if (!stat.isDirectory()) {
-        throw new PathError(`Root "${root}" is a file, not a folder. Start the server with --root pointing at a folder.`)
+        throw new PathError(`Root "${root}" is a file, not a folder. Start the server with ` +
+            '--root pointing at a folder.')
     }
     return real
 }
@@ -63,7 +65,8 @@ export async function resolveInRoot(base, input, { label = 'path' } = {}) {
 
     const real = await realpathOfNearest(path.resolve(base, input), input, label)
     if (!isInside(base, real)) {
-        throw new PathError(`The ${label} "${input}" leads outside ${base}. Only files and folders inside it can be used.`)
+        throw new PathError(`The ${label} "${input}" leads outside ${base}. Only files and ` +
+            'folders inside it can be used.')
     }
     return real
 }
@@ -80,12 +83,14 @@ async function realpathOfNearest(target, input, label) {
             return path.join(await fs.realpath(current), ...rest)
         } catch (error) {
             if (error.code === 'ELOOP') {
-                throw new PathError(`The ${label} "${input}" goes through a loop of symbolic links, so it cannot be checked. Remove the loop or use another path.`)
+                throw new PathError(`The ${label} "${input}" goes through a loop of symbolic links, so it cannot be ` +
+                    'checked. Remove the loop or use another path.')
             }
             if (!MISSING.has(error.code)) throw error
         }
         if (await isDanglingLink(current)) {
-            throw new PathError(`The ${label} "${input}" goes through a broken symbolic link, so it cannot be checked. Remove the link or use another path.`)
+            throw new PathError(`The ${label} "${input}" goes through a broken symbolic link, so it cannot be ` +
+                'checked. Remove the link or use another path.')
         }
         const parent = path.dirname(current)
         if (parent === current) return target

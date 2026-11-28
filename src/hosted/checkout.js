@@ -105,7 +105,9 @@ export async function refuseEscapes(dir) {
     if (!isPlainObject(appConfig)) return null
     for (const [key, folder] of Object.entries(computeFolders(appConfig, { cwd: dir }))) {
         if (typeof folder !== 'string' || !isInside(dir, path.resolve(dir, folder))) {
-            throw new ToolError(`folders.${key} in config/app.yaml ("${folder}") points outside the repository. The hosted validate reads only files inside the repository; give the folder relative to it, e.g. ./${key}.`)
+            throw new ToolError(`folders.${key} in config/app.yaml ("${folder}") points outside the repository. The ` +
+                'hosted validate reads only files inside the repository; give the folder ' +
+                `relative to it, e.g. ./${key}.`)
         }
     }
     const theme = appConfig.theme
@@ -117,7 +119,8 @@ export async function refuseEscapes(dir) {
         // THEME_PACKAGE has refused an unscoped `a/b`, which themePackage would keep
         return themePackage(spec)
     }
-    throw new ToolError(`theme in config/app.yaml ("${spec}") is neither a theme package (e.g. blog or @nera-static/theme-blog) nor a folder inside the repository (e.g. ./themes/mine).`)
+    throw new ToolError(`theme in config/app.yaml ("${spec}") is neither a theme package (e.g. blog or ` +
+        '@nera-static/theme-blog) nor a folder inside the repository (e.g. ./themes/mine).')
 }
 
 /** Reads a JSON file of the checkout; a file that does not parse is a tool error. */
@@ -126,7 +129,8 @@ async function readJson(dir, name) {
     try {
         return JSON.parse(text)
     } catch {
-        throw new ToolError(`${name} is not valid JSON, so the hosted validate cannot find the version of the site's theme. Fix ${name} and call validate again.`)
+        throw new ToolError(`${name} is not valid JSON, so the hosted validate cannot find the version of the site's ` +
+            `theme. Fix ${name} and call validate again.`)
     }
 }
 
@@ -151,7 +155,8 @@ export async function themeRequest(dir, name) {
             throw new ToolError(`The theme ${name} in ${lockfile} comes from "${entry.resolved ?? 'nowhere'}", not from the npm registry. The hosted validate downloads themes from ${NPM_REGISTRY} only; install the theme from npm (npm install ${name}) and commit ${lockfile}.`)
         }
         if (!semver.valid(entry.version)) {
-            throw new ToolError(`The theme ${name} in ${lockfile} has the version "${entry.version}", which is none. Regenerate ${lockfile} with npm install and call validate again.`)
+            throw new ToolError(`The theme ${name} in ${lockfile} has the version "${entry.version}", which is none. ` +
+                `Regenerate ${lockfile} with npm install and call validate again.`)
         }
         return { version: entry.version }
     }
@@ -161,7 +166,9 @@ export async function themeRequest(dir, name) {
         const spec = manifest?.[field]?.[name]
         if (spec === undefined) continue
         if (typeof spec !== 'string' || (!semver.validRange(spec) && !/^[\w.-]+$/.test(spec))) {
-            throw new ToolError(`The theme ${name} in package.json (${field}) is "${spec}", which is not a version range or tag of the npm registry. The hosted validate downloads themes from ${NPM_REGISTRY} only: give a range such as ^1.2.0, or validate this site locally with nera validate.`)
+            throw new ToolError(`The theme ${name} in package.json (${field}) is "${spec}", which is not a version ` +
+                `range or tag of the npm registry. The hosted validate downloads themes from ${NPM_REGISTRY} only: ` +
+                'give a range such as ^1.2.0, or validate this site locally with nera validate.')
         }
         return { spec }
     }
@@ -186,7 +193,9 @@ function pickVersion(packument, request) {
 
 /** The tool error for a view path that leaves the checkout; it never says whether the target exists. */
 function viewEscape(where, value) {
-    return new ToolError(`${where} ("${value}") points outside the repository. The hosted validate reads only files inside the repository; give the path relative to the views folder (a layout) or to the including file (an include).`)
+    return new ToolError(`${where} ("${value}") points outside the repository. The hosted validate reads only files ` +
+        'inside the repository; give the path relative to the views folder (a layout) or to the ' +
+        'including file (an include).')
 }
 
 /**
@@ -292,7 +301,8 @@ export function createCheckouts({
             tar = await gunzip(tarball, { maxOutputLength: maxUnpackedBytes })
         } catch (error) {
             if (error.code === 'ERR_BUFFER_TOO_LARGE') {
-                throw new ToolError(`${what} unpacks to more than the ${maxUnpackedBytes} bytes a checkout may have, so the hosted validate cannot check it.`)
+                throw new ToolError(`${what} unpacks to more than the ${maxUnpackedBytes} bytes a checkout may have, ` +
+                    'so the hosted validate cannot check it.')
             }
             throw new ToolError(`${what} came as no readable archive (${error.message}). Try validate again.`)
         }
@@ -312,11 +322,14 @@ export function createCheckouts({
         try {
             response = await fetch(url, { headers: { accept }, redirect: 'error', signal })
         } catch (error) {
-            throw new ToolError(`Downloading ${what} from the npm registry failed (${error.message}). Try validate again.`)
+            throw new ToolError(`Downloading ${what} from the npm registry failed (${error.message}). ` +
+                'Try validate again.')
         }
         if (response.status === 404) return null
-        if (!response.ok) throw new ToolError(`The npm registry answered ${response.status} for ${what}. Try validate again.`)
-        return readLimited(response, maxBytes, () => new ToolError(`${what} is larger than the ${maxBytes} bytes a checkout may download, so the hosted validate cannot check this site.`))
+        if (!response.ok) throw new ToolError(`The npm registry answered ${response.status} for ${what}. ` +
+            'Try validate again.')
+        return readLimited(response, maxBytes, () => new ToolError(`${what} is larger than the ${maxBytes} bytes a ` +
+            'checkout may download, so the hosted validate cannot check this site.'))
     }
 
     /**
@@ -331,7 +344,8 @@ export function createCheckouts({
         const metadata = await fromRegistry(`${NPM_REGISTRY}${name.replace('/', '%2f')}`, {
             maxBytes: MAX_PACKUMENT_BYTES, accept: 'application/vnd.npm.install-v1+json', what: `the registry entry of ${name}`, signal,
         })
-        if (!metadata) throw new ToolError(`${what} is not on the npm registry. Publish it, or keep the theme in the repository (theme: ./themes/<name> in config/app.yaml).`)
+        if (!metadata) throw new ToolError(`${what} is not on the npm registry. Publish it, or keep the theme in the ` +
+            'repository (theme: ./themes/<name> in config/app.yaml).')
         let packument
         try {
             packument = JSON.parse(metadata.toString('utf8'))
@@ -340,10 +354,12 @@ export function createCheckouts({
         }
         const version = pickVersion(packument, request)
         const wanted = 'version' in request ? request.version : request.spec
-        if (!version) throw new ToolError(`${what} has no version "${wanted}" on the npm registry. Install an existing version (npm install ${name}) and commit package.json and the lockfile.`)
+        if (!version) throw new ToolError(`${what} has no version "${wanted}" on the npm registry. Install an ` +
+            `existing version (npm install ${name}) and commit package.json and the lockfile.`)
         const tarballUrl = packument.versions[version]?.dist?.tarball
         if (typeof tarballUrl !== 'string' || !tarballUrl.startsWith(NPM_REGISTRY)) {
-            throw new ToolError(`The npm registry names no download of ${name}@${version} on ${NPM_REGISTRY}, so the hosted validate cannot fetch it.`)
+            throw new ToolError(`The npm registry names no download of ${name}@${version} on ${NPM_REGISTRY}, so the ` +
+                'hosted validate cannot fetch it.')
         }
         const tarball = await fromRegistry(tarballUrl, { maxBytes: maxThemeBytes, accept: 'application/octet-stream', what: `${what} (${version})`, signal })
         if (!tarball) throw new ToolError(`The npm registry has no download of ${name}@${version}. Try validate again.`)

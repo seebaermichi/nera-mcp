@@ -63,7 +63,9 @@ describe('write_page', () => {
         expect(result.isError).toBeFalsy()
         const commit = draftHead()
         expect(result.structuredContent).toEqual({ site: SITE, path: 'pages/about.md', created: true, commit, branch: DRAFT })
-        expect(textOf(result)).toMatch(/Created pages\/about\.md in octo\/site\. Nothing is live yet.*call validate.*then publish/i)
+        expect(textOf(result)).toMatch(
+            /Created pages\/about\.md in octo\/site\. Nothing is live yet.*call validate.*then publish/i,
+        )
         expect(github.commit(SITE, DRAFT)).toMatchObject({ parents: [mainHead], message: 'Add the about page' })
         expect(github.files(SITE, DRAFT)['pages/about.md']).toBe('---\nlayout: pages/default.pug\ntitle: About\n---\n\nWho we are.\n')
         expect(github.repos.get(SITE).refs.get('main')).toBe(mainHead)

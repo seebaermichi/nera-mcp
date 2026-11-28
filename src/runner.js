@@ -255,7 +255,9 @@ export function stopChild(child, { grace = KILL_GRACE_MS, platform = process.pla
  * @returns {(command: 'nera'|'npm'|'node'|'tar', args: string[], options: { cwd: string, signal?: AbortSignal, env?: Record<string, string> }) => Promise<{ code: number|null, stdout: string, stderr: string, timedOut: boolean, cancelled: boolean }>}
  *   `code` is null when the process was stopped or could not start; `stderr` then says why
  */
-export function createRunner({ spawn = nodeSpawn, timeout = DEFAULT_TIMEOUT_MS, grace = KILL_GRACE_MS, platform = process.platform } = {}) {
+export function createRunner({
+    spawn = nodeSpawn, timeout = DEFAULT_TIMEOUT_MS, grace = KILL_GRACE_MS, platform = process.platform,
+} = {}) {
     return (command, args, { cwd, signal, env }) => new Promise((resolve) => {
         const { file, prefix } = commandFor(command, cwd)
         if (signal?.aborted) {

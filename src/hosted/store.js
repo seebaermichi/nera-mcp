@@ -154,7 +154,13 @@ export function createStore({ file, key, now = Date.now, log = () => {} }) {
         if (!own || !sameBrowser(own, browserToken)) return null
         return { clientId: own.client_id, params: JSON.parse(own.params), approved: own.approved === 1 }
     }
-    const codeRecord = (row) => row && { grantId: row.grant_id, clientId: row.client_id, userId: row.user_id, ...JSON.parse(row.params), expiresAt: row.expires_at }
+    const codeRecord = (row) => row && {
+        grantId: row.grant_id,
+        clientId: row.client_id,
+        userId: row.user_id,
+        ...JSON.parse(row.params),
+        expiresAt: row.expires_at,
+    }
     const tokenRecord = (row) => row && {
         kind: row.kind,
         clientId: row.client_id,
@@ -193,7 +199,8 @@ export function createStore({ file, key, now = Date.now, log = () => {} }) {
         if (tombstone?.kind !== kind) return
         const revoked = Number(statements.revokeGrant.run(tombstone.grant_id).changes)
         try {
-            log(`replay detected: ${REPLAYED[kind]} was sent again; revoked grant ${tombstone.grant_id} of client ${tombstone.client_id} (${revoked} tokens)`)
+            log(`replay detected: ${REPLAYED[kind]} was sent again; revoked grant ${tombstone.grant_id} of ` +
+                `client ${tombstone.client_id} (${revoked} tokens)`)
         } catch {
             // the revoke is what protects the user; a lost log line is not worth undoing it
         }
@@ -248,7 +255,8 @@ export function createStore({ file, key, now = Date.now, log = () => {} }) {
         saveClient(client) {
             if (!client?.client_id) throw new Error('A client needs a client_id.')
             const { client_secret: secret, ...info } = client
-            statements.saveClient.run(client.client_id, JSON.stringify(info), secret ? encrypt(secretKey, secret) : null)
+            const encrypted = secret ? encrypt(secretKey, secret) : null
+            statements.saveClient.run(client.client_id, JSON.stringify(info), encrypted)
             return { ...client }
         },
 
@@ -263,7 +271,9 @@ export function createStore({ file, key, now = Date.now, log = () => {} }) {
         savePending({ clientId, params }) {
             const state = randomToken()
             const browserToken = randomToken()
-            statements.savePending.run(hashToken(state), clientId, JSON.stringify(params), hashToken(browserToken), seconds() + TTL.pending)
+            statements.savePending.run(
+                hashToken(state), clientId, JSON.stringify(params), hashToken(browserToken), seconds() + TTL.pending,
+            )
             return { state, browserToken }
         },
 
@@ -315,7 +325,9 @@ export function createStore({ file, key, now = Date.now, log = () => {} }) {
          */
         saveCode({ clientId, userId, params }) {
             const code = randomToken()
-            statements.saveCode.run(hashToken(code), randomUUID(), clientId, String(userId), JSON.stringify(params), seconds() + TTL.code)
+            statements.saveCode.run(
+                hashToken(code), randomUUID(), clientId, String(userId), JSON.stringify(params), seconds() + TTL.code,
+            )
             return code
         },
 
@@ -389,7 +401,13 @@ export function createStore({ file, key, now = Date.now, log = () => {} }) {
                 if (scopes && !scopes.every((scope) => record.scopes.includes(scope))) return null
                 statements.deleteToken.run(hash)
                 bury(hash, 'refresh', row)
-                return issueTokens({ clientId, userId: record.userId, scopes: scopes ?? record.scopes, resource: record.resource, grantId: row.grant_id })
+                return issueTokens({
+                    clientId,
+                    userId: record.userId,
+                    scopes: scopes ?? record.scopes,
+                    resource: record.resource,
+                    grantId: row.grant_id,
+                })
             })
         },
 

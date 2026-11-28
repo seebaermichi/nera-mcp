@@ -29,7 +29,8 @@ export function parseKey(input) {
             if (bytes.length === KEY_BYTES) return bytes
         }
     }
-    throw new Error(`The token key must be ${KEY_BYTES} bytes, written as 64 hex characters or base64 (create one with \`openssl rand -base64 32\`).`)
+    throw new Error(`The token key must be ${KEY_BYTES} bytes, written as 64 hex characters or base64 (create one ` +
+        'with `openssl rand -base64 32`).')
 }
 
 /**

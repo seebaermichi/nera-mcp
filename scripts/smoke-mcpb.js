@@ -174,7 +174,8 @@ export async function smoke() {
         await fs.mkdir(root, { recursive: true })
         if (!existsSync(BUNDLED_DOCS)) await fetchDocs()
         const bundle = await buildMcpb({ outputDir: tmp })
-        check(await unpackExtension({ mcpbPath: bundle, outputDir: extension, silent: true }), `Could not unpack ${bundle}`)
+        check(await unpackExtension({ mcpbPath: bundle, outputDir: extension, silent: true }), 'Could not ' +
+            `unpack ${bundle}`)
         console.log(`Unpacked ${path.basename(bundle)} into ${extension}`)
 
         const { args, env } = await serverConfig(extension, root)
@@ -200,7 +201,8 @@ export async function smoke() {
         check(shim, `The server did not report the bundled runtime with npm. Its log:\n${stderr}`)
         const npmShim = await fs.readFile(path.join(shim, process.platform === 'win32' ? 'npm.cmd' : 'npm'), 'utf8')
         const bundledNpm = path.join(extension, 'node_modules', 'npm', 'bin', 'npm-cli.js')
-        check(comparable(npmShim).includes(comparable(bundledNpm)), `The npm shim does not run the bundle's npm (${bundledNpm}):\n${npmShim}`)
+        check(comparable(npmShim).includes(comparable(bundledNpm)), 'The npm shim does not run the bundle\'s npm ' +
+            `(${bundledNpm}):\n${npmShim}`)
         console.log(`The npm shim runs ${bundledNpm}`)
 
         await call(client, 'create_site', { name: SITE, starter: 'blank', title: 'Smoke' })
@@ -216,7 +218,8 @@ export async function smoke() {
         console.log(`GET ${url} → HTTP ${response.status}, ${title}`)
 
         const table = processTable()
-        const dev = table.find((row) => row.ppid === transport.pid && comparable(row.command).includes(comparable(siteDir)) && / dev /.test(row.command))
+        const dev = table.find((row) => row.ppid === transport.pid
+            && comparable(row.command).includes(comparable(siteDir)) && / dev /.test(row.command))
         check(dev, `No \`nera dev\` process of ${siteDir} below the server (pid ${transport.pid})`)
         tree = processTree(table, dev)
         console.log(`The preview runs as ${tree.length} process(es), led by pid ${dev.pid}: ${dev.command}`)

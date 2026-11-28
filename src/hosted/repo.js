@@ -69,17 +69,20 @@ export function repoPath(input, label = 'path') {
         throw new ToolError(`The ${label} is empty. Give a path relative to the repository root, e.g. pages/about.md.`)
     }
     if (input.includes('\\')) {
-        throw new ToolError(`The ${label} "${input}" contains a backslash. Use forward slashes, e.g. pages/blog/post.md.`)
+        throw new ToolError(`The ${label} "${input}" contains a backslash. Use forward slashes, ` +
+            'e.g. pages/blog/post.md.')
     }
     if (input.startsWith('/')) {
         throw new ToolError(`The ${label} "${input}" is absolute. Give it relative to the repository root, e.g. ${input.replace(/^\/+/, '') || 'pages/about.md'}.`)
     }
     const segments = input.split('/')
     if (segments.some((segment) => segment === '')) {
-        throw new ToolError(`The ${label} "${input}" has an empty segment (a doubled or trailing /). Give it like pages/blog/post.md.`)
+        throw new ToolError(`The ${label} "${input}" has an empty segment (a doubled or trailing /). Give it ` +
+            'like pages/blog/post.md.')
     }
     if (segments.some((segment) => segment === '..' || segment === '.')) {
-        throw new ToolError(`The ${label} "${input}" contains "." or ".." segments. Give the path inside the repository directly, e.g. pages/about.md.`)
+        throw new ToolError(`The ${label} "${input}" contains "." or ".." segments. Give the path inside the ` +
+            'repository directly, e.g. pages/about.md.')
     }
     if (/\p{Cc}/u.test(input)) {
         throw new ToolError(`The ${label} "${input}" contains a control character.`)
@@ -96,7 +99,8 @@ export function repoPath(input, label = 'path') {
  */
 export function repoName(site) {
     if (typeof site !== 'string' || !REPO_NAME.test(site) || site.split('/')[1].startsWith('.')) {
-        throw new ToolError(`"${site}" is not a GitHub repository name. Give the site as owner/name, e.g. octo/my-site — list_sites lists the ones you can edit.`)
+        throw new ToolError(`"${site}" is not a GitHub repository name. Give the site as owner/name, e.g. ` +
+            'octo/my-site — list_sites lists the ones you can edit.')
     }
     return site
 }
@@ -300,7 +304,12 @@ export function createRepoClient({ token, fetch = globalThis.fetch, apiUrl = 'ht
             return {
                 entries: body.tree
                     .filter((entry) => entry.type === 'blob' || entry.type === 'tree')
-                    .map((entry) => ({ path: entry.path, type: entry.type, mode: entry.mode, ...(entry.size === undefined ? {} : { size: entry.size }) })),
+                    .map((entry) => ({
+                        path: entry.path,
+                        type: entry.type,
+                        mode: entry.mode,
+                        ...(entry.size === undefined ? {} : { size: entry.size }),
+                    })),
                 truncated: Boolean(body.truncated),
             }
         },
@@ -329,7 +338,8 @@ export function createRepoClient({ token, fetch = globalThis.fetch, apiUrl = 'ht
             if (existing) return { sha: existing, created: false }
             const base = await branchHead(repo, BASE_BRANCH)
             if (!base) {
-                throw new GitHubError(`The repository ${repo} has no ${BASE_BRANCH} branch to start the draft from.`, { status: 404 })
+                throw new GitHubError(`The repository ${repo} has no ${BASE_BRANCH} branch ` +
+                    'to start the draft from.', { status: 404 })
             }
             const { status } = await request('POST', `${repoUrl(repo)}/git/refs`, {
                 body: { ref: `refs/heads/${DRAFT_BRANCH}`, sha: base },

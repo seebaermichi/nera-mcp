@@ -314,7 +314,9 @@ describe('the requested resource', () => {
     it('accepts our /mcp with a trailing slash or a fragment, as the /mcp guard does', async () => {
         for (const resource of ['https://mcp.example/mcp/', 'https://mcp.example/mcp#x']) {
             const code = await signIn({ ...AUTH_PARAMS, resource: new URL(resource) })
-            const tokens = await provider.exchangeAuthorizationCode(CLIENT, code, undefined, AUTH_PARAMS.redirectUri, new URL(resource))
+            const tokens = await provider.exchangeAuthorizationCode(
+                CLIENT, code, undefined, AUTH_PARAMS.redirectUri, new URL(resource),
+            )
             expect((await provider.verifyAccessToken(tokens.access_token)).resource.href).toBe(RESOURCE.href)
         }
     })
@@ -322,7 +324,8 @@ describe('the requested resource', () => {
     it('refuses a foreign resource with invalid_target before the consent page', async () => {
         for (const resource of ['https://other.example/mcp', 'https://mcp.example/other', 'https://mcp.example/mcp/tools']) {
             const res = fakeResponse()
-            const error = await provider.authorize(CLIENT, { ...AUTH_PARAMS, resource: new URL(resource) }, res).catch((thrown) => thrown)
+            const error = await provider.authorize(CLIENT, { ...AUTH_PARAMS, resource: new URL(resource) }, res)
+                .catch((thrown) => thrown)
             expect(error.errorCode).toBe('invalid_target')
             expect(error.message).toContain(RESOURCE.href)
             expect(res.body).toBeUndefined()
@@ -460,7 +463,9 @@ describe('authorization code', () => {
             (code) => provider.exchangeAuthorizationCode(CLIENT, code, undefined, AUTH_PARAMS.redirectUri, RESOURCE),
         ]) {
             const code = await signIn()
-            const first = await provider.exchangeAuthorizationCode(CLIENT, code, undefined, AUTH_PARAMS.redirectUri, RESOURCE)
+            const first = await provider.exchangeAuthorizationCode(
+                CLIENT, code, undefined, AUTH_PARAMS.redirectUri, RESOURCE,
+            )
             const rotated = await provider.exchangeRefreshToken(CLIENT, first.refresh_token)
             expect(await oauthError(replay(code))).toBe('invalid_grant')
             expect(await oauthError(provider.verifyAccessToken(first.access_token))).toBe('invalid_token')

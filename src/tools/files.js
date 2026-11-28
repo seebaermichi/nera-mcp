@@ -46,7 +46,8 @@ async function resolvePage(ctx, site, page) {
     const file = await resolveInRoot(resolved.dir, page, { label: 'page path' })
     const pagesFolder = relativeTo(resolved.dir, pagesDir)
     if (file === pagesDir || !isInside(pagesDir, file)) {
-        throw new ToolError(`"${page}" is not inside the site's pages folder (${pagesFolder}/). Give a path like ${pagesFolder}/about.md; for other files use read_file / write_file.`)
+        throw new ToolError(`"${page}" is not inside the site's pages folder (${pagesFolder}/). Give a path ` +
+            `like ${pagesFolder}/about.md; for other files use read_file / write_file.`)
     }
     if (path.extname(file) !== '.md') {
         throw new ToolError(`"${page}" does not end in .md. Pages are Markdown files, e.g. ${pagesFolder}/about.md.`)
@@ -86,13 +87,15 @@ export function registerFileTools(server, ctx) {
         const target = await resolvePage(ctx, site, page)
         const raw = await readText(target.file, target.path)
         if (raw === null) {
-            throw new ToolError(`The page "${target.path}" does not exist. Call get_site for the list of pages, or write_page to create it.`)
+            throw new ToolError(`The page "${target.path}" does not exist. Call get_site for the list of pages, or ` +
+                'write_page to create it.')
         }
         const { frontmatter, body, error } = parsePage(raw)
         const structured = { site: target.site, path: target.path, frontmatter, body }
         if (error) structured.frontmatterError = error
         const text = error
-            ? `Read ${target.path}, but its frontmatter is invalid YAML: ${error} Fix it with write_page, passing the whole frontmatter.`
+            ? `Read ${target.path}, but its frontmatter is invalid YAML: ${error} Fix it with write_page, ` +
+                'passing the whole frontmatter.'
             : `Read ${target.path} (layout: ${frontmatter.layout ?? 'none — the build skips this page'}).`
         return ok(structured, text)
     }))
@@ -147,13 +150,15 @@ export function registerFileTools(server, ctx) {
         const target = await resolveFile(ctx, site, input)
         const stat = await statOrNull(target.file)
         if (stat === null) {
-            throw new ToolError(`The file "${target.path}" does not exist in site "${target.site}". Call get_site to see the site's folders.`)
+            throw new ToolError(`The file "${target.path}" does not exist in site "${target.site}". Call get_site to ` +
+                'see the site\'s folders.')
         }
         if (stat.isDirectory()) {
             throw new ToolError(`"${target.path}" is a folder, not a file.`)
         }
         if (stat.size > MAX_READ_BYTES) {
-            throw new ToolError(`"${target.path}" is ${stat.size} bytes, more than the ${MAX_READ_BYTES} bytes read_file returns.`)
+            throw new ToolError(`"${target.path}" is ${stat.size} bytes, more than the ${MAX_READ_BYTES} ` +
+                'bytes read_file returns.')
         }
         const buffer = await fs.readFile(target.file)
         if (buffer.includes(0)) {
@@ -176,7 +181,8 @@ export function registerFileTools(server, ctx) {
         refuseSegments(input, target.path, NO_WRITE_SEGMENTS, 'npm manages; add plugins with add_plugin')
         const { pagesDir, distDir } = await siteFolders(target.dir)
         if (isInside(distDir, target.file)) {
-            throw new ToolError(`"${target.path}" is in the output folder (${relativeTo(target.dir, distDir)}/), which every build deletes and recreates. Change the page, template or asset it is built from instead.`)
+            throw new ToolError(`"${target.path}" is in the output folder (${relativeTo(target.dir, distDir)}/), ` +
+                'which every build deletes and recreates. Change the page, template or asset it is built from instead.')
         }
         if (isInside(pagesDir, target.file) && path.extname(target.file) === '.md') {
             throw new ToolError(`"${target.path}" is a page. Use write_page, which checks the frontmatter.`)
