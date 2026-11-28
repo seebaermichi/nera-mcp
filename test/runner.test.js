@@ -1,30 +1,30 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { writeFiles } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRequire } from 'node:module'
 import { createRunner, neraBin, neraVersion, npmCommand } from '../src/runner.js'
 import { activateShim } from '../src/runtime.js'
-import { fakeWindowsSpawn, makeRoot, writeFiles } from './helpers.js'
+import { fakeWindowsSpawn, makeRoot } from './helpers.js'
 
 let env
 
 /** Vitest's limit for a case that polls `gone()`: above its own 5 s, so its assertions fail first. */
 const GONE_TIMEOUT = 10_000
 
-beforeEach(async () => {
-    env = await makeRoot()
+beforeEach(() => {
+    env = makeRoot()
 })
 
-afterEach(async () => {
+afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllEnvs()
     activateShim(null)
-    await env.cleanup()
 })
 
 /** A fake `nera` in the site's node_modules that prints its argv and cwd. */
 async function installFakeNera(dir) {
-    await writeFiles(dir, {
+    writeFiles(dir, {
         'node_modules/@nera-static/nera/bin/nera.js':
             'console.log(JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd() }))\nconsole.error("to stderr")\nprocess.exitCode = 3\n',
     })
@@ -222,7 +222,7 @@ describe('neraVersion', () => {
     it('reads the version of the site\'s own CLI and falls back to the one this server depends on', async () => {
         const own = createRequire(import.meta.url)('@nera-static/nera/package.json').version
         expect(neraVersion(env.site)).toBe(own)
-        await writeFiles(env.site, {
+        writeFiles(env.site, {
             'node_modules/@nera-static/nera/package.json': '{"name":"@nera-static/nera","version":"1.26.0"}',
             'node_modules/@nera-static/nera/bin/nera.js': '',
         })
@@ -230,10 +230,10 @@ describe('neraVersion', () => {
     })
 
     it('is null for a site CLI whose package.json is missing, broken or has no string version', async () => {
-        await writeFiles(env.site, { 'node_modules/@nera-static/nera/bin/nera.js': '' })
+        writeFiles(env.site, { 'node_modules/@nera-static/nera/bin/nera.js': '' })
         expect(neraVersion(env.site)).toBeNull()
         for (const manifest of ['{', '{"name":"@nera-static/nera"}', '{"version":127}', 'null']) {
-            await writeFiles(env.site, { 'node_modules/@nera-static/nera/package.json': manifest })
+            writeFiles(env.site, { 'node_modules/@nera-static/nera/package.json': manifest })
             expect(neraVersion(env.site), manifest).toBeNull()
         }
     })
@@ -243,15 +243,15 @@ describe('npmCommand', () => {
     it('uses npm-cli.js next to the Node binary when it is there', async () => {
         const node = path.join(env.tmp, 'node', 'bin', 'node')
         expect(npmCommand(node, null)).toEqual({ file: 'npm', prefix: [] })
-        await writeFiles(path.join(env.tmp, 'node'), { 'lib/node_modules/npm/bin/npm-cli.js': '' })
+        writeFiles(path.join(env.tmp, 'node'), { 'lib/node_modules/npm/bin/npm-cli.js': '' })
         expect(npmCommand(node, null)).toEqual({ file: node, prefix: [path.join(env.tmp, 'node', 'bin', '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js')] })
     })
 
     it('prefers the npm in the server\'s own node_modules (the Desktop extension bundles one)', async () => {
         const node = path.join(env.tmp, 'node', 'bin', 'node')
-        await writeFiles(path.join(env.tmp, 'node'), { 'lib/node_modules/npm/bin/npm-cli.js': '' })
+        writeFiles(path.join(env.tmp, 'node'), { 'lib/node_modules/npm/bin/npm-cli.js': '' })
         const own = path.join(env.tmp, 'ext', 'node_modules', 'npm')
-        await writeFiles(own, { 'bin/npm-cli.js': '' })
+        writeFiles(own, { 'bin/npm-cli.js': '' })
         expect(npmCommand(node, own)).toEqual({ file: node, prefix: [path.join(own, 'bin', 'npm-cli.js')] })
     })
 })

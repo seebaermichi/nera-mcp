@@ -1,12 +1,12 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { writeFiles } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import pkg from '../package.json' with { type: 'json' }
-import { makeRoot, writeFiles } from './helpers.js'
+import { makeRoot } from './helpers.js'
 
-const BIN = fileURLToPath(new URL('../bin/nera-mcp.js', import.meta.url))
+const BIN = path.join(import.meta.dirname, '..', 'bin', 'nera-mcp.js')
 const EXIT_MS = 15000
 
 /** Every tool of the L7a table; the bin must expose exactly these. */
@@ -80,8 +80,8 @@ describe('bin/nera-mcp.js over stdio', () => {
     let tmp
     let bin
 
-    beforeEach(async () => {
-        tmp = await makeRoot()
+    beforeEach(() => {
+        tmp = makeRoot()
     })
 
     afterEach(async () => {
@@ -90,7 +90,6 @@ describe('bin/nera-mcp.js over stdio', () => {
             await bin.exited
         }
         bin = undefined
-        await tmp.cleanup()
     })
 
     it('answers initialize and tools/list with nothing but JSON-RPC on stdout', async () => {
@@ -140,7 +139,7 @@ describe('bin/nera-mcp.js over stdio', () => {
 
     it('stops a running preview when the client hangs up', async () => {
         // a site without plugin dependencies, so `nera dev` builds it with this package's CLI
-        await writeFiles(path.join(tmp.root, 'bare'), {
+        writeFiles(path.join(tmp.root, 'bare'), {
             'package.json': JSON.stringify({ name: 'bare', private: true, type: 'module', dependencies: { '@nera-static/nera': '^1.23.0' } }),
             'config/app.yaml': 'title: Bare\nlang: en\n',
             'pages/index.md': '---\nlayout: pages/default.pug\ntitle: Home\n---\n# Hi\n',

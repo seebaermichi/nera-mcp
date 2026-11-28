@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { GitHubError } from '../src/hosted/github.js'
 import { BASE_BRANCH, createRepoClient, DRAFT_BRANCH, repoName, repoPath } from '../src/hosted/repo.js'
 import { ToolError } from '../src/results.js'
-import { API, fakeGitHub } from './fake-github.js'
+import { API, fakeGitHub } from './helpers/fake-github.js'
 
 const SITE = 'octo/site'
 const FILES = {

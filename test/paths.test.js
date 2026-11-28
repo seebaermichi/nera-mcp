@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { tempDir, writeFiles } from '@nera-static/test-utils'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { PathError, realRoot, resolveInRoot } from '../src/paths.js'
 
 let tmp
@@ -10,20 +10,15 @@ let root
 let outside
 
 beforeEach(async () => {
-    tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'nera-mcp-paths-'))
-    await fs.mkdir(path.join(tmp, 'root', 'site', 'pages'), { recursive: true })
-    await fs.mkdir(path.join(tmp, 'outside'))
-    await fs.writeFile(path.join(tmp, 'outside', 'secret.txt'), 'secret')
-    await fs.writeFile(path.join(tmp, 'root', 'site', 'pages', 'index.md'), '# hi')
+    tmp = writeFiles(tempDir('nera-mcp-paths-'), {
+        'outside/secret.txt': 'secret',
+        'root/site/pages/index.md': '# hi',
+    })
     // The root as the user passes it is a symlink, like macOS /tmp → /private/tmp.
     rootLink = path.join(tmp, 'root-link')
     await fs.symlink(path.join(tmp, 'root'), rootLink)
     root = await realRoot(rootLink)
     outside = await fs.realpath(path.join(tmp, 'outside'))
-})
-
-afterEach(async () => {
-    await fs.rm(tmp, { recursive: true, force: true })
 })
 
 describe('realRoot', () => {

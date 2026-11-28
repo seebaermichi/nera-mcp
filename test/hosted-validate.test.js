@@ -1,13 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { validate } from '@nera-static/nera'
+import { tempDir, writeFiles } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NPM_REGISTRY, checkoutEnv, createCheckouts } from '../src/hosted/checkout.js'
 import { createRunner } from '../src/runner.js'
-import { connectHosted, fakeGitHub } from './fake-github.js'
-import { SITE_PACKAGE, textOf, writeFiles } from './helpers.js'
+import { connectHosted, fakeGitHub } from './helpers/fake-github.js'
+import { expectError, SITE_PACKAGE, textOf } from './helpers.js'
 
 const SITE = 'octo/site'
 const SECRET = 'SERVER-SECRET-4711'
@@ -37,12 +37,12 @@ let session
 let calls
 
 beforeEach(async () => {
-    tmp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'nera-mcp-validate-')))
+    tmp = tempDir('nera-mcp-validate-')
     checkoutsDir = path.join(tmp, 'checkouts')
     outside = path.join(tmp, 'outside')
     await fs.mkdir(checkoutsDir)
     // a file of "the server" that no validate result may show
-    await writeFiles(outside, {
+    writeFiles(outside, {
         'secret.yaml': `key: [${SECRET}\n`,
         'secret.md': `---\nlayout: [${SECRET}\n---\n`,
         'theme/views/pages/default.pug': 'p= meta.title\n',
@@ -58,7 +58,6 @@ beforeEach(async () => {
 afterEach(async () => {
     vi.unstubAllEnvs()
     await session.close()
-    await fs.rm(tmp, { recursive: true, force: true })
 })
 
 /** Checkouts in `checkoutsDir` whose runner records every call and runs the real tar, and whose fetch is the fake registry. */
@@ -80,7 +79,7 @@ function checkouts(options = {}) {
 async function pack(files, links = {}, topName = 'octo-site-abc1234') {
     const parent = await fs.mkdtemp(path.join(tmp, 'pack-'))
     const top = path.join(parent, topName)
-    await writeFiles(top, files)
+    writeFiles(top, files)
     for (const [link, target] of Object.entries(links)) {
         await fs.mkdir(path.dirname(path.join(top, link)), { recursive: true })
         await fs.symlink(target, path.join(top, link))
@@ -140,12 +139,6 @@ function lockfile(version, resolved = `${NPM_REGISTRY}${THEME}/-/theme-blog-${ve
     return JSON.stringify({ lockfileVersion: 3, packages: { '': { name: 'my-site' }, [`node_modules/${THEME}`]: { version, resolved } } })
 }
 
-/** Expects an `isError` result whose text matches `pattern`. */
-function expectError(result, pattern) {
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toMatch(pattern)
-}
-
 /** Expects no checkout to be left behind. */
 async function expectNoCheckout() {
     expect(await fs.readdir(checkoutsDir)).toEqual([])
@@ -199,7 +192,7 @@ describe('validate', () => {
         await registry.publish(THEME, '1.2.0', { ...THEME_FILES, 'views/pages/default.pug': 'p version 1.2.0\n' })
         const files = themedSite(undefined, { 'package-lock.json': lockfile('1.0.0') })
         const top = await useTarball(files)
-        await writeFiles(path.join(top, 'node_modules', THEME), THEME_FILES)
+        writeFiles(path.join(top, 'node_modules', THEME), THEME_FILES)
         const local = validate({ cwd: top })
         // pages/index.md finds its layout in the theme; only pages/broken.md is reported
         expect(local.map((record) => record.file)).toEqual(['pages/broken.md'])
@@ -382,7 +375,7 @@ describe('validate', () => {
     })
 
     it('refuses a Pug include or extends that leaves the repository, in the site\'s views and in the theme package', async () => {
-        await writeFiles(outside, { 'server.pug': `include ${SECRET}\n` })
+        writeFiles(outside, { 'server.pug': `include ${SECRET}\n` })
         for (const [files, pattern] of [
             // six levels up from theme/views/pages is the test's folder
             [{ 'theme/views/pages/default.pug': 'include ../../../../../../outside/server.pug\n' }, /line 1 of theme\/views\/pages\/default\.pug \("(?:\.\.\/){6}outside\/server\.pug"\) points outside/],
@@ -411,7 +404,7 @@ describe('validate', () => {
     })
 
     it('refuses a theme found in a node_modules folder above the checkout', async () => {
-        await writeFiles(path.join(tmp, 'node_modules/@acme/theme'), {
+        writeFiles(path.join(tmp, 'node_modules/@acme/theme'), {
             'package.json': JSON.stringify({ name: '@acme/theme' }),
             'views/pages/default.pug': 'p= meta.title\n',
         })

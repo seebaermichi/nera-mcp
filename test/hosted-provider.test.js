@@ -3,6 +3,7 @@ import { CONSENT_COOKIE } from '../src/hosted/consent.js'
 import { createGitHubClient, GitHubError } from '../src/hosted/github.js'
 import { createProvider, SignInRequiredError } from '../src/hosted/provider.js'
 import { createStore, TTL } from '../src/hosted/store.js'
+import { API, fakeGitHubLogin, GITHUB_WEB } from './helpers/fake-github.js'
 
 const KEY = Buffer.alloc(32, 3).toString('base64')
 const CALLBACK = 'https://mcp.example/oauth/github/callback'
@@ -10,39 +11,6 @@ const RESOURCE = new URL('https://mcp.example/mcp')
 const CLIENT = { client_id: 'client-a', client_secret: 'secret-a', redirect_uris: ['https://claude.ai/api/mcp/auth_callback'], client_name: 'Claude' }
 const OTHER_CLIENT = { client_id: 'client-b', redirect_uris: ['https://chatgpt.com/connector_platform_oauth_redirect'] }
 const AUTH_PARAMS = { codeChallenge: 'the-challenge', redirectUri: CLIENT.redirect_uris[0], state: 'client-state', scopes: ['mcp'], resource: RESOURCE }
-
-/**
- * A fake GitHub: answers the token endpoint and `/user`, and records every
- * request. `github.tokenAnswer` / `github.userAnswer` switch the answers.
- */
-function fakeGitHub() {
-    const github = {
-        requests: [],
-        issued: 0,
-        tokenAnswer: null,
-        userAnswer: { status: 200, body: { id: 4242, login: 'octo' } },
-    }
-    github.fetch = async (url, init = {}) => {
-        const href = String(url)
-        const body = init.body ? Object.fromEntries(new URLSearchParams(String(init.body))) : undefined
-        github.requests.push({ href, headers: init.headers, body })
-        if (href === 'https://github.example/login/oauth/access_token') {
-            if (github.tokenAnswer) return Response.json(github.tokenAnswer.body, { status: github.tokenAnswer.status })
-            github.issued += 1
-            return Response.json({
-                access_token: `ghu_access${github.issued}`,
-                expires_in: 28800,
-                refresh_token: `ghr_refresh${github.issued}`,
-                refresh_token_expires_in: 15897600,
-                token_type: 'bearer',
-                scope: '',
-            })
-        }
-        if (href === 'https://api.github.example/user') return Response.json(github.userAnswer.body, { status: github.userAnswer.status })
-        return new Response('not found', { status: 404 })
-    }
-    return github
-}
 
 /** An Express-like response that records what the handler did. */
 function fakeResponse() {
@@ -85,14 +53,14 @@ beforeEach(() => {
     clock = 1_800_000_000_000
     const now = () => clock
     store = createStore({ file: ':memory:', key: KEY, now })
-    gh = fakeGitHub()
+    gh = fakeGitHubLogin()
     github = createGitHubClient({
         clientId: 'Iv1.nera',
         clientSecret: 'app-secret',
         redirectUri: CALLBACK,
         fetch: gh.fetch,
-        webUrl: 'https://github.example',
-        apiUrl: 'https://api.github.example',
+        webUrl: GITHUB_WEB,
+        apiUrl: API,
         now,
     })
     logs = []

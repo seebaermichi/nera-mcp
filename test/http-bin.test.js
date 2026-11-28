@@ -1,14 +1,13 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import { createServer } from 'node:net'
-import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { tempDir } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import pkg from '../package.json' with { type: 'json' }
 import { HOSTED_ENV, hasNodeSqlite, HostedConfigError, parsePort, parseTrustProxy, readHostedConfig } from '../src/hosted/config.js'
 
-const BIN = fileURLToPath(new URL('../bin/nera-mcp.js', import.meta.url))
+const BIN = path.join(import.meta.dirname, '..', 'bin', 'nera-mcp.js')
 const EXIT_MS = 15000
 
 const ISSUER = 'http://localhost:9999'
@@ -63,7 +62,7 @@ describe('bin/nera-mcp.js --http', () => {
     let bin
 
     beforeEach(async () => {
-        dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'nera-mcp-http-')))
+        dir = tempDir('nera-mcp-http-')
     })
 
     afterEach(async () => {
@@ -72,7 +71,6 @@ describe('bin/nera-mcp.js --http', () => {
             await bin.exited
         }
         bin = undefined
-        await fs.rm(dir, { recursive: true, force: true })
     })
 
     it('serves the OAuth metadata, guards /mcp, and exits 0 on SIGTERM without logging a secret', async () => {

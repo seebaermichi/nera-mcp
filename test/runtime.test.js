@@ -3,32 +3,32 @@ import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { writeFiles } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { childEnv, spawnOptions } from '../src/runner.js'
 import {
     activateShim, activeShim, npmScripts, ownNpm, pathKey, setupRuntime, shimScripts, withPathPrefix, writeShim,
 } from '../src/runtime.js'
-import { makeRoot, writeFiles } from './helpers.js'
+import { makeRoot } from './helpers.js'
 
 const posix = process.platform === 'win32' ? it.skip : it
 
 let env
 let shims
 
-beforeEach(async () => {
-    env = await makeRoot()
+beforeEach(() => {
+    env = makeRoot()
     shims = []
 })
 
-afterEach(async () => {
+afterEach(() => {
     activateShim(null)
     for (const shim of shims) shim.remove()
-    await env.cleanup()
 })
 
 /** A fake npm package whose two scripts print which one ran and their argv. */
 async function fakeNpm(dir) {
-    await writeFiles(dir, {
+    writeFiles(dir, {
         'bin/npm-cli.js': 'console.log(JSON.stringify({ cli: "npm", argv: process.argv.slice(2) }))\n',
         'bin/npx-cli.js': 'console.log(JSON.stringify({ cli: "npx", argv: process.argv.slice(2) }))\n',
     })
@@ -114,9 +114,9 @@ describe('the shim folder', () => {
 describe('npm lookup', () => {
     it('prefers the server\'s own npm over the one next to Node', async () => {
         const node = path.join(env.tmp, 'node', 'bin', 'node')
-        await writeFiles(path.join(env.tmp, 'node'), { 'lib/node_modules/npm/bin/npm-cli.js': '' })
+        writeFiles(path.join(env.tmp, 'node'), { 'lib/node_modules/npm/bin/npm-cli.js': '' })
         const own = path.join(env.tmp, 'own', 'npm')
-        await writeFiles(own, { 'bin/npm-cli.js': '' })
+        writeFiles(own, { 'bin/npm-cli.js': '' })
 
         expect(npmScripts(node, own)).toEqual({ npmCli: path.join(own, 'bin', 'npm-cli.js'), npxCli: path.join(own, 'bin', 'npx-cli.js') })
         expect(npmScripts(node, null).npmCli).toBe(path.join(env.tmp, 'node', 'bin', '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'))

@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { addPlugin, createSite, validate } from '@nera-static/nera'
+import { tempDir, writeFiles } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { activateShim } from '../src/runtime.js'
-import { connect, makeRoot, siteFiles, textOf, writeFiles } from './helpers.js'
+import { connect, makeRoot, siteFiles, textOf } from './helpers.js'
 
 let env
 let mcp
@@ -60,7 +60,7 @@ async function offlineAddPlugin(spec, options) {
 }
 
 beforeEach(async () => {
-    env = await makeRoot()
+    env = makeRoot()
     calls = []
     signals = []
     created = []
@@ -73,7 +73,6 @@ beforeEach(async () => {
 afterEach(async () => {
     activateShim(null)
     await mcp.close()
-    await env.cleanup()
 })
 
 const exists = (file) => fs.access(file).then(() => true, () => false)
@@ -152,7 +151,7 @@ describe('create_site', () => {
     })
 
     it('applies a starter folder inside the root and returns its first steps', async () => {
-        await writeFiles(path.join(env.root, 'starters', 'mine'), STARTER)
+        writeFiles(path.join(env.root, 'starters', 'mine'), STARTER)
         const result = await mcp.call('create_site', { name: 'a', starter: `${env.root}/starters/mine` })
         expect(result.isError).toBeUndefined()
         const dir = path.join(env.root, 'a')
@@ -171,7 +170,7 @@ describe('create_site', () => {
             createSite: async (name, options) => {
                 received.push({ name, ...options })
                 const dir = path.join(options.cwd, name)
-                await writeFiles(dir, siteFiles())
+                writeFiles(dir, siteFiles())
                 return { dir, firstSteps: null }
             },
         })
@@ -187,7 +186,7 @@ describe('create_site', () => {
     })
 
     it('creates the site in the root itself for `.`, which must be empty', async () => {
-        const empty = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'nera-mcp-empty-')))
+        const empty = tempDir('nera-mcp-empty-')
         const inRoot = await connect(empty, { runner: fakeRunner, createSite: offlineCreateSite })
         try {
             const result = await inRoot.call('create_site', { name: '.' })
@@ -197,7 +196,6 @@ describe('create_site', () => {
             expect(created[0]).toMatchObject({ projectName: '.', cwd: empty, install: true })
         } finally {
             await inRoot.close()
-            await fs.rm(empty, { recursive: true, force: true })
         }
     })
 
@@ -209,7 +207,7 @@ describe('create_site', () => {
     })
 
     it('writes nothing to stdout: every progress line lands in the result', async () => {
-        await writeFiles(path.join(env.root, 'starters', 'mine'), STARTER)
+        writeFiles(path.join(env.root, 'starters', 'mine'), STARTER)
         const stdout = vi.spyOn(process.stdout, 'write')
         const log = vi.spyOn(console, 'log')
         try {
@@ -343,7 +341,7 @@ describe('build', () => {
 
 describe('validate', () => {
     it('returns the validator\'s records unchanged, without running anything', async () => {
-        await writeFiles(env.site, {
+        writeFiles(env.site, {
             'pages/draft.md': '---\ntitle: Draft\n---\nNo layout.\n',
             'pages/broken.md': '---\nlayout: pages/missing.pug\n---\n',
         })
@@ -370,7 +368,7 @@ describe('add_plugin', () => {
         // `npm install @nera-static/plugin-tags` leaves the package in node_modules.
         respond = async ({ command }) => {
             if (command !== 'npm') return {}
-            await writeFiles(pluginDir(), {
+            writeFiles(pluginDir(), {
                 'package.json': JSON.stringify({ name: '@nera-static/plugin-tags', bin: { 'nera-tags': './bin/publish-template.js' } }),
                 'config/tags.yaml': 'meta_property_name: tags\n',
                 'bin/publish-template.js': '',
@@ -408,9 +406,9 @@ describe('add_plugin', () => {
     })
 
     it('keeps the site\'s own config and skips templates when the plugin ships none', async () => {
-        await writeFiles(env.site, { 'config/tags.yaml': 'mine: true\n' })
+        writeFiles(env.site, { 'config/tags.yaml': 'mine: true\n' })
         respond = async () => {
-            await writeFiles(pluginDir(), { 'package.json': '{"name":"@nera-static/plugin-tags"}', 'config/tags.yaml': 'x: 1\n' })
+            writeFiles(pluginDir(), { 'package.json': '{"name":"@nera-static/plugin-tags"}', 'config/tags.yaml': 'x: 1\n' })
             return {}
         }
         const result = await mcp.call('add_plugin', { site: 'site', plugin: '@nera-static/plugin-tags' })
@@ -436,7 +434,7 @@ describe('add_plugin', () => {
 
     it('reports `none` for a plugin without a default config', async () => {
         respond = async () => {
-            await writeFiles(pluginDir(), { 'package.json': '{"name":"@nera-static/plugin-tags"}' })
+            writeFiles(pluginDir(), { 'package.json': '{"name":"@nera-static/plugin-tags"}' })
             return {}
         }
         const result = await mcp.call('add_plugin', { site: 'site', plugin: 'tags' })
@@ -446,10 +444,10 @@ describe('add_plugin', () => {
     })
 
     it('refuses a template script that leads outside the package, without running it', async () => {
-        await writeFiles(env.outside, { 'publish-template.js': '' })
+        writeFiles(env.outside, { 'publish-template.js': '' })
         respond = async ({ command }) => {
             if (command === 'npm') {
-                await writeFiles(pluginDir(), { 'package.json': JSON.stringify({ bin: { x: '../../../../../outside/publish-template.js' } }) })
+                writeFiles(pluginDir(), { 'package.json': JSON.stringify({ bin: { x: '../../../../../outside/publish-template.js' } }) })
             }
             return {}
         }
@@ -532,7 +530,7 @@ describe('add_plugin', () => {
     })
 
     it('writes the config into the site\'s own config folder whatever app.yaml says about folders.config', async () => {
-        await writeFiles(env.site, { 'config/app.yaml': 'title: My site\nfolders:\n  config: ../../outside\n' })
+        writeFiles(env.site, { 'config/app.yaml': 'title: My site\nfolders:\n  config: ../../outside\n' })
         const result = await mcp.call('add_plugin', { site: 'site', plugin: 'tags' })
         expect(result.structuredContent.config).toEqual({ file: 'config/tags.yaml', status: 'copied' })
         expect(await exists(path.join(env.outside, 'tags.yaml'))).toBe(false)
@@ -574,7 +572,7 @@ describe('the root guard on build, validate and add_plugin', () => {
     const tools = [['build', {}], ['validate', {}], ['add_plugin', { plugin: 'tags' }]]
 
     it.each(tools)('%s refuses `..`, an outside path and a symlink escape', async (name, extra) => {
-        await writeFiles(env.outside, { 'package.json': siteFiles()['package.json'] })
+        writeFiles(env.outside, { 'package.json': siteFiles()['package.json'] })
         await fs.symlink(env.outside, path.join(env.root, 'linked'))
         for (const site of ['../outside', env.outside, 'linked']) {
             const result = await mcp.call(name, { site, ...extra })
@@ -586,7 +584,7 @@ describe('the root guard on build, validate and add_plugin', () => {
     })
 
     it.each(tools)('%s refuses a folder that is no Nera site', async (name, extra) => {
-        await writeFiles(path.join(env.root, 'other'), { 'package.json': '{"name":"other"}' })
+        writeFiles(path.join(env.root, 'other'), { 'package.json': '{"name":"other"}' })
         const result = await mcp.call(name, { site: 'other', ...extra })
         expect(result.isError).toBe(true)
         expect(textOf(result)).toMatch(/is not a Nera site/)

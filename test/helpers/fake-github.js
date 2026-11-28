@@ -8,15 +8,56 @@
 // accepts one token only. `github.intercept` lets a test answer a request
 // itself (a lost race, an outage) before the fake does. `connectHosted`
 // connects a real MCP client to the hosted server, talking to such a fake.
+// `fakeGitHubLogin` is the other half of GitHub, the web sign-in: the token
+// endpoint and `/user` the provider (src/hosted/provider.js) calls.
 import { posix } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import { createCheckouts } from '../src/hosted/checkout.js'
-import { createHostedServer } from '../src/hosted/mcp.js'
-import { createRepoClient } from '../src/hosted/repo.js'
+import { createCheckouts } from '../../src/hosted/checkout.js'
+import { createHostedServer } from '../../src/hosted/mcp.js'
+import { createRepoClient } from '../../src/hosted/repo.js'
 
 export const API = 'https://api.github.example'
+export const GITHUB_WEB = 'https://github.example'
 const SYMLINK_MODE = '120000'
+
+/**
+ * A fake GitHub sign-in: answers the token endpoint and `/user`, and records
+ * every request. `github.tokenAnswer` / `github.userAnswer` switch the answers.
+ */
+export function fakeGitHubLogin() {
+    const github = {
+        requests: [],
+        issued: 0,
+        tokenAnswer: null,
+        userAnswer: { status: 200, body: { id: 4242, login: 'octo' } },
+    }
+    github.fetch = async (url, init = {}) => {
+        const href = String(url)
+        const body = init.body ? Object.fromEntries(new URLSearchParams(String(init.body))) : undefined
+        github.requests.push({ href, headers: init.headers, body })
+        if (href === `${GITHUB_WEB}/login/oauth/access_token`) {
+            if (github.tokenAnswer) return Response.json(github.tokenAnswer.body, { status: github.tokenAnswer.status })
+            github.issued += 1
+            return Response.json({
+                access_token: `ghu_access${github.issued}`,
+                expires_in: 28800,
+                refresh_token: `ghr_refresh${github.issued}`,
+                refresh_token_expires_in: 15897600,
+                token_type: 'bearer',
+                scope: '',
+            })
+        }
+        if (href === `${API}/user`) return Response.json(github.userAnswer.body, { status: github.userAnswer.status })
+        return new Response('not found', { status: 404 })
+    }
+    return github
+}
+
+/** The `fetch` of a fresh `fakeGitHubLogin`, for a test that only signs in. */
+export function fakeGitHubFetch() {
+    return fakeGitHubLogin().fetch
+}
 
 /**
  * @param {object} [options]
@@ -359,7 +400,7 @@ export function fakeGitHub({ token = 'ghu_secret_token' } = {}) {
  * @param {object} [options]
  * @param {(userId: string) => Promise<string>} [options.githubToken]
  * @param {string} [options.userId]
- * @param {ReturnType<typeof import('../src/hosted/checkout.js').createCheckouts>} [options.checkouts] validate's checkouts; one whose runner and registry refuse every call by default
+ * @param {ReturnType<typeof import('../../src/hosted/checkout.js').createCheckouts>} [options.checkouts] validate's checkouts; one whose runner and registry refuse every call by default
  * @param {(ms: number) => Promise<void>} [options.sleep] publish's pause between run lookups; none by default
  */
 export async function connectHosted(github, {

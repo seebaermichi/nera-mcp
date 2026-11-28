@@ -2,13 +2,14 @@ import fs from 'node:fs'
 import os from 'node:os'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { tempDir, writeFiles } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createHostedServer } from '../src/hosted/mcp.js'
 import { SignInRequiredError } from '../src/hosted/provider.js'
 import { createRepoClient } from '../src/hosted/repo.js'
 import { repoFolder, treeFolders } from '../src/hosted/tools/read.js'
-import { API, connectHosted, fakeGitHub } from './fake-github.js'
-import { SITE_PACKAGE, textOf } from './helpers.js'
+import { API, connectHosted, fakeGitHub } from './helpers/fake-github.js'
+import { expectError, SITE_PACKAGE, textOf } from './helpers.js'
 
 const SITE = 'octo/site'
 const USER = 'user-1'
@@ -38,12 +39,6 @@ beforeEach(async () => {
 afterEach(async () => {
     await session.close()
 })
-
-/** Expects an `isError` result whose text matches `pattern`. */
-function expectError(result, pattern) {
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toMatch(pattern)
-}
 
 describe('registration', () => {
     it('offers the read, write, validate, publish and preview tools next to the catalog tools when a user is bound', async () => {
@@ -87,20 +82,16 @@ describe('resources and prompts', () => {
     })
 
     it('serves the docs file and the catalogs through the local functions, also without a user', async () => {
-        const dir = fs.mkdtempSync(`${os.tmpdir()}/nera-mcp-hosted-docs-`)
-        try {
-            fs.writeFileSync(`${dir}/llms-full.txt`, '# Nera\n\nAll the docs.\n')
-            const objects = [{ package: { name: '@nera-static/plugin-feed', version: '1.0.0', description: 'Atom feed' } }]
-            const client = await connectBare({ docsFile: `${dir}/llms-full.txt`, fetch: async () => ({ ok: true, status: 200, json: async () => ({ objects }) }) })
-            const docs = await client.readResource({ uri: 'nera://docs/llms-full.txt' })
-            expect(docs.contents).toEqual([{ uri: 'nera://docs/llms-full.txt', mimeType: 'text/markdown', text: '# Nera\n\nAll the docs.\n' }])
-            const plugins = await client.readResource({ uri: 'nera://catalog/plugins' })
-            expect(JSON.parse(plugins.contents[0].text).plugins.map((item) => item.name)).toEqual(['feed'])
-            expect(client.getServerCapabilities().prompts).toBeUndefined()
-            await client.close()
-        } finally {
-            fs.rmSync(dir, { recursive: true, force: true })
-        }
+        const dir = tempDir('nera-mcp-hosted-docs-')
+        writeFiles(dir, { 'llms-full.txt': '# Nera\n\nAll the docs.\n' })
+        const objects = [{ package: { name: '@nera-static/plugin-feed', version: '1.0.0', description: 'Atom feed' } }]
+        const client = await connectBare({ docsFile: `${dir}/llms-full.txt`, fetch: async () => ({ ok: true, status: 200, json: async () => ({ objects }) }) })
+        const docs = await client.readResource({ uri: 'nera://docs/llms-full.txt' })
+        expect(docs.contents).toEqual([{ uri: 'nera://docs/llms-full.txt', mimeType: 'text/markdown', text: '# Nera\n\nAll the docs.\n' }])
+        const plugins = await client.readResource({ uri: 'nera://catalog/plugins' })
+        expect(JSON.parse(plugins.contents[0].text).plugins.map((item) => item.name)).toEqual(['feed'])
+        expect(client.getServerCapabilities().prompts).toBeUndefined()
+        await client.close()
     })
 
     it('offers add_page and put_site_online, worded for write_page, validate and publish', async () => {

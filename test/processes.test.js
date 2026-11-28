@@ -1,9 +1,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { writeFiles } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createProcesses } from '../src/processes.js'
 import { pendingAction, previewUrl } from '../src/tools/long-running.js'
-import { connect, fakeWindowsSpawn, makeRoot, siteFiles, textOf, writeFiles } from './helpers.js'
+import { connect, fakeWindowsSpawn, makeRoot, siteFiles, textOf } from './helpers.js'
 
 /**
  * A fake `nera` for the site's node_modules. It appends its argv and BROWSER
@@ -72,7 +73,7 @@ let mcp
 let processes
 
 async function configure(fake) {
-    await writeFiles(env.site, { 'fake.json': JSON.stringify(fake) })
+    writeFiles(env.site, { 'fake.json': JSON.stringify(fake) })
 }
 
 async function callsLog() {
@@ -102,9 +103,9 @@ async function waitUntil(check, ms = 5000) {
 }
 
 beforeEach(async () => {
-    env = await makeRoot()
+    env = makeRoot()
     // a CommonJS script: the site package is `type: module`, its node_modules copy is not
-    await writeFiles(env.site, {
+    writeFiles(env.site, {
         'node_modules/@nera-static/nera/package.json': '{"name":"@nera-static/nera","version":"1.27.0"}',
         'node_modules/@nera-static/nera/bin/nera.js': FAKE_NERA,
     })
@@ -115,7 +116,6 @@ beforeEach(async () => {
 afterEach(async () => {
     await mcp.close()
     await processes.stopAll()
-    await env.cleanup()
 })
 
 describe('preview', () => {
@@ -202,7 +202,7 @@ describe('publish', () => {
         })
         expect(textOf(first)).toBe('Publishing "site" waits for the user. Ask the user to open https://github.com/login/device and enter the code WDJB-MJHT, then call publish again.')
 
-        await writeFiles(env.site, { authorized: '' })
+        writeFiles(env.site, { authorized: '' })
         const second = await mcp.call('publish', { site: 'site' })
         expect(second.structuredContent).toEqual({
             site: 'site',
@@ -268,7 +268,7 @@ describe('publish on a site whose CLI is too old', () => {
         ['a prerelease of the floor', '{"name":"@nera-static/nera","version":"1.27.0-beta.1"}', 'runs @nera-static/nera 1.27.0-beta.1;'],
         ['no version', '{"name":"@nera-static/nera"}', 'runs a @nera-static/nera whose version cannot be read;'],
     ])('refuses a site on %s before starting anything', async (_, manifest, runs) => {
-        await writeFiles(env.site, { 'node_modules/@nera-static/nera/package.json': manifest })
+        writeFiles(env.site, { 'node_modules/@nera-static/nera/package.json': manifest })
         await configure({ publish: 'sign-in' })
         const result = await mcp.call('publish', { site: 'site' })
 
@@ -281,7 +281,7 @@ describe('publish on a site whose CLI is too old', () => {
     it('still reports a run that is already going, and leaves preview alone', async () => {
         await configure({ publish: 'slow', dev: 'serve' })
         await mcp.call('publish', { site: 'site' })
-        await writeFiles(env.site, { 'node_modules/@nera-static/nera/package.json': '{"name":"@nera-static/nera","version":"1.26.0"}' })
+        writeFiles(env.site, { 'node_modules/@nera-static/nera/package.json': '{"name":"@nera-static/nera","version":"1.26.0"}' })
 
         const result = await mcp.call('publish', { site: 'site' })
         expect(result.isError).toBeFalsy()
@@ -333,14 +333,14 @@ describe('stopping on Windows', () => {
 
 describe('the root guard on preview and publish', () => {
     it.each(['preview', 'publish'])('%s refuses `..`, an outside path, a symlink escape and a folder that is no site', async (name) => {
-        await writeFiles(env.outside, { 'package.json': siteFiles()['package.json'] })
+        writeFiles(env.outside, { 'package.json': siteFiles()['package.json'] })
         await fs.symlink(env.outside, path.join(env.root, 'linked'))
         for (const site of ['../outside', env.outside, 'linked']) {
             const result = await mcp.call(name, { site })
             expect(result.isError, site).toBe(true)
             expect(textOf(result)).toMatch(/contains "\.\."|leads outside/)
         }
-        await writeFiles(path.join(env.root, 'other'), { 'package.json': '{"name":"other"}' })
+        writeFiles(path.join(env.root, 'other'), { 'package.json': '{"name":"other"}' })
         expect(textOf(await mcp.call(name, { site: 'other' }))).toMatch(/is not a Nera site/)
         expect(await callsLog()).toEqual([])
     })

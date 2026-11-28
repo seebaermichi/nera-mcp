@@ -14,15 +14,14 @@ let env
 let template
 
 beforeEach(async () => {
-    env = await makeRoot()
+    env = makeRoot()
     template = JSON.parse(await fs.readFile(TEMPLATE, 'utf8'))
     // validateManifest reports on console.log
     vi.spyOn(console, 'log').mockImplementation(() => {})
 })
 
-afterEach(async () => {
+afterEach(() => {
     vi.restoreAllMocks()
-    await env.cleanup()
 })
 
 /** The tools and prompts of the server, listed by a client of its own. */

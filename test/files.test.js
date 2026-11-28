@@ -1,19 +1,19 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { writeFiles } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { connect, makeRoot, SITE_PACKAGE, textOf, writeFiles } from './helpers.js'
+import { connect, makeRoot, SITE_PACKAGE, textOf } from './helpers.js'
 
 let env
 let mcp
 
 beforeEach(async () => {
-    env = await makeRoot()
+    env = makeRoot()
     mcp = await connect(env.root)
 })
 
 afterEach(async () => {
     await mcp.close()
-    await env.cleanup()
 })
 
 const read = (file) => fs.readFile(path.join(env.site, file), 'utf8')
@@ -48,12 +48,12 @@ describe('createServer', () => {
 
 describe('list_sites', () => {
     it('finds sites below the root, skipping node_modules, hidden folders and non-sites', async () => {
-        await writeFiles(path.join(env.root, 'clients', 'shop'), { 'package.json': SITE_PACKAGE })
-        await writeFiles(path.join(env.root, 'site', 'node_modules', 'x'), { 'package.json': SITE_PACKAGE })
-        await writeFiles(path.join(env.root, '.hidden'), { 'package.json': SITE_PACKAGE })
-        await writeFiles(path.join(env.root, 'other'), { 'package.json': '{"name":"other"}' })
+        writeFiles(path.join(env.root, 'clients', 'shop'), { 'package.json': SITE_PACKAGE })
+        writeFiles(path.join(env.root, 'site', 'node_modules', 'x'), { 'package.json': SITE_PACKAGE })
+        writeFiles(path.join(env.root, '.hidden'), { 'package.json': SITE_PACKAGE })
+        writeFiles(path.join(env.root, 'other'), { 'package.json': '{"name":"other"}' })
         await fs.symlink(env.outside, path.join(env.root, 'linked'))
-        await writeFiles(env.outside, { 'package.json': SITE_PACKAGE })
+        writeFiles(env.outside, { 'package.json': SITE_PACKAGE })
 
         const result = await mcp.call('list_sites')
         expect(result.isError).toBeUndefined()
@@ -64,7 +64,7 @@ describe('list_sites', () => {
     })
 
     it('reports the root itself as `.` when it is a site', async () => {
-        await writeFiles(env.root, { 'package.json': SITE_PACKAGE })
+        writeFiles(env.root, { 'package.json': SITE_PACKAGE })
         const result = await mcp.call('list_sites')
         expect(result.structuredContent.sites.map((s) => s.site)).toEqual(['.'])
     })
@@ -79,7 +79,7 @@ describe('list_sites', () => {
 
 describe('get_site', () => {
     it('describes the site from its config, folders, plugins and pages', async () => {
-        await writeFiles(env.site, { 'pages/blog/first.md': '---\nlayout: x\n---\n', 'pages/notes.txt': 'x' })
+        writeFiles(env.site, { 'pages/blog/first.md': '---\nlayout: x\n---\n', 'pages/notes.txt': 'x' })
         const result = await mcp.call('get_site', { site: 'site' })
         expect(result.isError).toBeUndefined()
         expect(result.structuredContent).toMatchObject({
@@ -96,14 +96,14 @@ describe('get_site', () => {
 
     it('reads the given site, not the process working directory', async () => {
         expect(process.cwd()).not.toBe(env.site)
-        await writeFiles(env.site, { 'config/app.yaml': 'title: Elsewhere\nfolders:\n    pages: ./content\n', 'content/a.md': '---\nlayout: x\n---\n' })
+        writeFiles(env.site, { 'config/app.yaml': 'title: Elsewhere\nfolders:\n    pages: ./content\n', 'content/a.md': '---\nlayout: x\n---\n' })
         const result = await mcp.call('get_site', { site: 'site' })
         expect(result.structuredContent.app.title).toBe('Elsewhere')
         expect(result.structuredContent.pages).toEqual(['content/a.md'])
     })
 
     it('reports a broken app.yaml instead of failing', async () => {
-        await writeFiles(env.site, { 'config/app.yaml': 'title: [unclosed\n' })
+        writeFiles(env.site, { 'config/app.yaml': 'title: [unclosed\n' })
         const result = await mcp.call('get_site', { site: 'site' })
         expect(result.isError).toBeUndefined()
         expect(result.structuredContent.appConfigError).toBeTruthy()
@@ -111,21 +111,21 @@ describe('get_site', () => {
     })
 
     it('refuses a folder that is not a Nera site', async () => {
-        await writeFiles(env.root, { 'other/package.json': '{"name":"other"}' })
+        writeFiles(env.root, { 'other/package.json': '{"name":"other"}' })
         const result = await mcp.call('get_site', { site: 'other' })
         expect(result.isError).toBe(true)
         expect(textOf(result)).toMatch(/not a Nera site.*list_sites/)
     })
 
     it('refuses a pages folder configured outside the site', async () => {
-        await writeFiles(env.site, { 'config/app.yaml': 'folders:\n    pages: ../../outside/pages\n' })
+        writeFiles(env.site, { 'config/app.yaml': 'folders:\n    pages: ../../outside/pages\n' })
         const result = await mcp.call('get_site', { site: 'site' })
         expect(result.isError).toBe(true)
         expect(textOf(result)).toMatch(/pages folder/)
     })
 
     it('refuses an output folder configured outside the site, also for write_file', async () => {
-        await writeFiles(env.site, { 'config/app.yaml': 'folders:\n    dist: ../..\n' })
+        writeFiles(env.site, { 'config/app.yaml': 'folders:\n    dist: ../..\n' })
         for (const [name, args] of [['get_site', {}], ['write_file', { path: 'assets/x.css', content: 'x' }]]) {
             const result = await mcp.call(name, { site: 'site', ...args })
             expect(result.isError, name).toBe(true)
@@ -146,13 +146,13 @@ describe('read_page', () => {
     })
 
     it('keeps unquoted dates as the text they are written as', async () => {
-        await writeFiles(env.site, { 'pages/post.md': '---\nlayout: x\ndate: 2026-01-02\n---\nHi\n' })
+        writeFiles(env.site, { 'pages/post.md': '---\nlayout: x\ndate: 2026-01-02\n---\nHi\n' })
         const result = await mcp.call('read_page', { site: 'site', path: 'pages/post.md' })
         expect(result.structuredContent.frontmatter.date).toBe('2026-01-02')
     })
 
     it('reports invalid frontmatter with the body, so the page can be fixed', async () => {
-        await writeFiles(env.site, { 'pages/bad.md': '---\nlayout: [x\n---\nBody\n' })
+        writeFiles(env.site, { 'pages/bad.md': '---\nlayout: [x\n---\nBody\n' })
         const result = await mcp.call('read_page', { site: 'site', path: 'pages/bad.md' })
         expect(result.isError).toBeUndefined()
         expect(result.structuredContent.frontmatter).toBeNull()
@@ -192,7 +192,7 @@ describe('write_page', () => {
     })
 
     it('keeps comments, quoting and order, the quoting style of a changed value, removes left-out keys, keeps the body', async () => {
-        await writeFiles(env.site, {
+        writeFiles(env.site, {
             'pages/about.md': '---\n# the layout\nlayout: \'pages/default.pug\'\ntitle: "About"\ndraft: true\n---\n\nAbout us.\n',
         })
         const result = await mcp.call('write_page', {
@@ -208,14 +208,14 @@ describe('write_page', () => {
 
     it('round-trips what read_page returned unchanged, byte for byte', async () => {
         const original = '---\nlayout: "pages/default.pug" # inline\ndate: 2026-01-02\ntags: [a, b]\n---\n# Title\n'
-        await writeFiles(env.site, { 'pages/post.md': original })
+        writeFiles(env.site, { 'pages/post.md': original })
         const { structuredContent: page } = await mcp.call('read_page', { site: 'site', path: 'pages/post.md' })
         await mcp.call('write_page', { site: 'site', path: 'pages/post.md', frontmatter: page.frontmatter })
         expect(await read('pages/post.md')).toBe(original)
     })
 
     it('reads CRLF frontmatter as frontmatter, so it is replaced and not duplicated', async () => {
-        await writeFiles(env.site, { 'pages/win.md': '---\r\nlayout: x\r\ntitle: Old\r\n---\r\nBody\r\n' })
+        writeFiles(env.site, { 'pages/win.md': '---\r\nlayout: x\r\ntitle: Old\r\n---\r\nBody\r\n' })
         const { structuredContent: page } = await mcp.call('read_page', { site: 'site', path: 'pages/win.md' })
         expect(page.frontmatter).toEqual({ layout: 'x', title: 'Old' })
         await mcp.call('write_page', { site: 'site', path: 'pages/win.md', frontmatter: { layout: 'x', title: 'New' } })
@@ -230,7 +230,7 @@ describe('write_page', () => {
     })
 
     it('replaces frontmatter that does not parse', async () => {
-        await writeFiles(env.site, { 'pages/bad.md': '---\nlayout: [x\n---\nBody\n' })
+        writeFiles(env.site, { 'pages/bad.md': '---\nlayout: [x\n---\nBody\n' })
         await mcp.call('write_page', { site: 'site', path: 'pages/bad.md', frontmatter: { layout: 'pages/default.pug' } })
         expect(await read('pages/bad.md')).toBe('---\nlayout: pages/default.pug\n---\nBody\n')
     })
@@ -276,7 +276,7 @@ describe('read_file and write_file', () => {
     })
 
     it('refuses .env files, .npmrc and git internals for reading and writing', async () => {
-        await writeFiles(env.site, { '.env': 'TOKEN=x', '.npmrc': '//registry.npmjs.org/:_authToken=TOKEN', '.git/config': '[remote]' })
+        writeFiles(env.site, { '.env': 'TOKEN=x', '.npmrc': '//registry.npmjs.org/:_authToken=TOKEN', '.git/config': '[remote]' })
         for (const file of ['.env', '.env.local', 'config/.env', '.npmrc', '.git/config', '.git/hooks/pre-commit']) {
             for (const [name, extra] of [['read_file', {}], ['write_file', { content: 'x' }]]) {
                 const result = await mcp.call(name, { site: 'site', path: file, ...extra })
@@ -288,7 +288,7 @@ describe('read_file and write_file', () => {
     })
 
     it('refuses .env files and git internals reached through a symbolic link', async () => {
-        await writeFiles(env.site, { '.env': 'TOKEN=x', '.git/config': '[remote]' })
+        writeFiles(env.site, { '.env': 'TOKEN=x', '.git/config': '[remote]' })
         await fs.symlink(path.join(env.site, '.env'), path.join(env.site, 'settings.txt'))
         await fs.symlink(path.join(env.site, '.git'), path.join(env.site, 'repo'))
         for (const file of ['settings.txt', 'repo/config']) {
@@ -343,7 +343,7 @@ describe('the root guard, per tool', () => {
 
     beforeEach(async () => {
         // A site outside the root, and links from inside the root to it.
-        await writeFiles(path.join(env.outside, 'site'), { 'package.json': SITE_PACKAGE, 'pages/index.md': '---\nlayout: x\n---\nsecret\n', 'config/app.yaml': 'secret: true\n' })
+        writeFiles(path.join(env.outside, 'site'), { 'package.json': SITE_PACKAGE, 'pages/index.md': '---\nlayout: x\n---\nsecret\n', 'config/app.yaml': 'secret: true\n' })
         await fs.symlink(path.join(env.outside, 'site'), path.join(env.root, 'escape'))
         await fs.symlink(path.join(env.outside, 'site', 'pages'), path.join(env.site, 'pages', 'linked'))
         await fs.symlink(path.join(env.outside, 'site', 'config'), path.join(env.site, 'linked-config'))

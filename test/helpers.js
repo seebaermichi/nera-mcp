@@ -1,22 +1,11 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import fs from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { tempDir, writeFiles } from '@nera-static/test-utils'
+import { expect } from 'vitest'
 import { createServer } from '../src/server.js'
-
-/**
- * Writes `files` (`{ 'relative/path': 'text' }`) below `dir`, creating folders.
- */
-export async function writeFiles(dir, files) {
-    for (const [file, content] of Object.entries(files)) {
-        const target = path.join(dir, file)
-        await fs.mkdir(path.dirname(target), { recursive: true })
-        await fs.writeFile(target, content)
-    }
-}
 
 export const SITE_PACKAGE = JSON.stringify({
     name: 'my-site',
@@ -40,24 +29,19 @@ export function siteFiles() {
 }
 
 /**
- * A temp folder holding `root/` (the server's root, with one site in
- * `root/site/`) and `outside/` next to it (for escape tests).
+ * A `tempDir` holding `root/` (the server's root, with one site in
+ * `root/site/`) and `outside/` next to it (for escape tests). Removed after
+ * the test file, as every `tempDir` is.
  *
- * @returns {Promise<{ tmp: string, root: string, site: string, outside: string, cleanup: () => Promise<void> }>} real paths
+ * @returns {{ tmp: string, root: string, site: string, outside: string }} real paths
  */
-export async function makeRoot() {
-    const tmp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'nera-mcp-')))
+export function makeRoot() {
+    const tmp = tempDir('nera-mcp-')
     const root = path.join(tmp, 'root')
     const outside = path.join(tmp, 'outside')
-    await writeFiles(path.join(root, 'site'), siteFiles())
-    await writeFiles(outside, { 'secret.txt': 'secret', 'pages/secret.md': '---\nlayout: x\n---\nsecret\n' })
-    return {
-        tmp,
-        root,
-        site: path.join(root, 'site'),
-        outside,
-        cleanup: () => fs.rm(tmp, { recursive: true, force: true }),
-    }
+    writeFiles(path.join(root, 'site'), siteFiles())
+    writeFiles(outside, { 'secret.txt': 'secret', 'pages/secret.md': '---\nlayout: x\n---\nsecret\n' })
+    return { tmp, root, site: path.join(root, 'site'), outside }
 }
 
 /**
@@ -94,6 +78,12 @@ export async function connect(root, options = {}) {
 /** The text of a tool result (its first content item). */
 export function textOf(result) {
     return result.content?.[0]?.text ?? ''
+}
+
+/** Expects `result` to be a tool error whose text matches `pattern`. */
+export function expectError(result, pattern) {
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toMatch(pattern)
 }
 
 /**

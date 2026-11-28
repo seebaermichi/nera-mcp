@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { RUN_LOOKUPS, RUN_LOOKUP_MS } from '../src/hosted/tools/publish.js'
-import { connectHosted, fakeGitHub } from './fake-github.js'
-import { SITE_PACKAGE, textOf } from './helpers.js'
+import { connectHosted, fakeGitHub } from './helpers/fake-github.js'
+import { expectError, SITE_PACKAGE, textOf } from './helpers.js'
 
 const SITE = 'octo/site'
 const DRAFT = 'nera-draft'
@@ -33,12 +33,6 @@ beforeEach(async () => {
 afterEach(async () => {
     await session.close()
 })
-
-/** Expects an `isError` result whose text matches `pattern`. */
-function expectError(result, pattern) {
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toMatch(pattern)
-}
 
 const repo = () => github.repos.get(SITE)
 const mainSha = () => repo().refs.get('main')

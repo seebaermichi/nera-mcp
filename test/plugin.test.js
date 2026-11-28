@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import fs from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { tempDir } from '@nera-static/test-utils'
+import { beforeEach, describe, expect, it } from 'vitest'
 import pkg from '../package.json' with { type: 'json' }
 import { ICON, ROOT, TEMPLATE } from '../scripts/build-mcpb.js'
 import { SKILL_SOURCE, SKILL_TARGET, syncSkill } from '../scripts/sync-skill.js'
@@ -14,12 +14,8 @@ const mcpbTemplate = JSON.parse(readFileSync(TEMPLATE, 'utf8'))
 
 let tmp
 
-beforeEach(async () => {
-    tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'nera-mcp-plugin-'))
-})
-
-afterEach(async () => {
-    await fs.rm(tmp, { recursive: true, force: true })
+beforeEach(() => {
+    tmp = tempDir('nera-mcp-plugin-')
 })
 
 /** Every file below `dir`, relative to it, with its content, sorted. */

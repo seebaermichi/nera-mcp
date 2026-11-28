@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import fs from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { tempDir } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { decrypt, encrypt, hashToken, parseKey, randomToken } from '../src/hosted/crypto.js'
 import { createStore, TTL } from '../src/hosted/store.js'
@@ -28,7 +28,7 @@ let store
 const now = () => clock
 
 beforeEach(async () => {
-    tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'nera-mcp-store-'))
+    tmp = tempDir('nera-mcp-store-')
     file = path.join(tmp, 'auth.sqlite')
     clock = 1_800_000_000_000
     store = createStore({ file, key: KEY, now })
@@ -40,7 +40,6 @@ afterEach(async () => {
     } catch {
         // already closed by the test
     }
-    await fs.rm(tmp, { recursive: true, force: true })
 })
 
 /** Everything SQLite wrote, main file and write-ahead log, as one string. */

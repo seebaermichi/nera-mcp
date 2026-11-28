@@ -8,26 +8,11 @@ import { CONSENT_COOKIE, CONSENT_PATH } from '../src/hosted/consent.js'
 import { createGitHubClient } from '../src/hosted/github.js'
 import { createRepoClient } from '../src/hosted/repo.js'
 import { createStore, TTL } from '../src/hosted/store.js'
-import { API, fakeGitHub } from './fake-github.js'
+import { API, fakeGitHub, fakeGitHubFetch, GITHUB_WEB } from './helpers/fake-github.js'
 import { SITE_PACKAGE } from './helpers.js'
 
 const KEY = Buffer.alloc(32, 7).toString('base64')
 const CLIENT_REDIRECT = 'https://claude.ai/api/mcp/auth_callback'
-const GITHUB_WEB = 'https://github.example'
-
-/** A fake GitHub behind the injected fetch: the token endpoint and `/user`. */
-function fakeGitHubFetch() {
-    let issued = 0
-    return async (url) => {
-        const href = String(url)
-        if (href === `${GITHUB_WEB}/login/oauth/access_token`) {
-            issued += 1
-            return Response.json({ access_token: `ghu_access${issued}`, expires_in: 28800, refresh_token: `ghr_refresh${issued}`, refresh_token_expires_in: 15897600 })
-        }
-        if (href === 'https://api.github.example/user') return Response.json({ id: 4242, login: 'octo' })
-        return new Response('not found', { status: 404 })
-    }
-}
 
 /** A PKCE verifier and its S256 challenge. */
 function pkce() {
@@ -55,7 +40,7 @@ beforeEach(async () => {
         redirectUri: `${issuer}${GITHUB_CALLBACK_PATH}`,
         fetch: fakeGitHubFetch(),
         webUrl: GITHUB_WEB,
-        apiUrl: 'https://api.github.example',
+        apiUrl: API,
         now,
     })
     logs = []

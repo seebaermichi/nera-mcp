@@ -63,7 +63,7 @@ function registryAnswer(url) {
 }
 
 beforeEach(async () => {
-    env = await makeRoot()
+    env = makeRoot()
     requests = []
     answer = registryAnswer
     mcp = await connect(env.root, { fetch: fakeFetch })
@@ -71,7 +71,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
     await mcp.close()
-    await env.cleanup()
 })
 
 describe('list_plugins', () => {

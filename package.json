@@ -74,7 +74,6 @@
         },
         "skip": {
             "nera/no-local-helper": "removed in step 5",
-            "nera/test-helpers": "removed in step 5",
             "@stylistic/max-len": "removed in step 5"
         }
     }

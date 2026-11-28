@@ -1,10 +1,11 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { BUNDLED_STARTERS } from '@nera-static/nera'
+import { writeFiles } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { fetchDocs } from '../scripts/fetch-docs.js'
 import { DOCS_URL } from '../src/resources.js'
-import { connect, makeRoot, SITE_PACKAGE, writeFiles } from './helpers.js'
+import { connect, makeRoot, SITE_PACKAGE } from './helpers.js'
 
 let env
 let mcp
@@ -16,21 +17,20 @@ async function open(options = {}) {
 }
 
 beforeEach(async () => {
-    env = await makeRoot()
-    await writeFiles(env.site, { 'AGENTS.md': AGENTS })
+    env = makeRoot()
+    writeFiles(env.site, { 'AGENTS.md': AGENTS })
 })
 
 afterEach(async () => {
     await mcp?.close()
     mcp = undefined
-    await env.cleanup()
 })
 
 const read = (uri) => mcp.client.readResource({ uri })
 
 describe('nera://docs/llms-full.txt', () => {
     it('serves the bundled docs', async () => {
-        await writeFiles(env.tmp, { 'docs/llms-full.txt': '# Nera\n\nAll the docs.\n' })
+        writeFiles(env.tmp, { 'docs/llms-full.txt': '# Nera\n\nAll the docs.\n' })
         await open()
         const { contents } = await read('nera://docs/llms-full.txt')
         expect(contents).toEqual([{ uri: 'nera://docs/llms-full.txt', mimeType: 'text/markdown', text: '# Nera\n\nAll the docs.\n' }])
@@ -76,7 +76,7 @@ describe('nera://catalog/*', () => {
 
 describe('nera://site/{site}/AGENTS.md', () => {
     it('lists the AGENTS.md of every site and reads one', async () => {
-        await writeFiles(path.join(env.root, 'clients', 'shop'), { 'package.json': SITE_PACKAGE, 'AGENTS.md': '# Shop\n' })
+        writeFiles(path.join(env.root, 'clients', 'shop'), { 'package.json': SITE_PACKAGE, 'AGENTS.md': '# Shop\n' })
         await open()
         const { resources } = await mcp.client.listResources()
         const agents = resources.filter((r) => r.uri.endsWith('/AGENTS.md')).map((r) => r.uri)
@@ -96,7 +96,7 @@ describe('nera://site/{site}/AGENTS.md', () => {
     })
 
     it('reads the root itself as nera://site/AGENTS.md (also spelled with a `.` segment)', async () => {
-        await writeFiles(env.root, { 'package.json': SITE_PACKAGE, 'AGENTS.md': '# Root\n' })
+        writeFiles(env.root, { 'package.json': SITE_PACKAGE, 'AGENTS.md': '# Root\n' })
         await open()
         const { resources } = await mcp.client.listResources()
         expect(resources.map((r) => r.uri)).toContain('nera://site/AGENTS.md')
@@ -110,19 +110,19 @@ describe('nera://site/{site}/AGENTS.md', () => {
     })
 
     it('refuses an encoded `..` that leads out of the root', async () => {
-        await writeFiles(env.outside, { 'package.json': SITE_PACKAGE, 'AGENTS.md': 'secret' })
+        writeFiles(env.outside, { 'package.json': SITE_PACKAGE, 'AGENTS.md': 'secret' })
         await open()
         await expect(read('nera://site/..%2Foutside/AGENTS.md')).rejects.toThrow(/contains "\.\."/)
     })
 
     it('refuses an absolute path outside the root', async () => {
-        await writeFiles(env.outside, { 'package.json': SITE_PACKAGE, 'AGENTS.md': 'secret' })
+        writeFiles(env.outside, { 'package.json': SITE_PACKAGE, 'AGENTS.md': 'secret' })
         await open()
         await expect(read(`nera://site/${encodeURIComponent(env.outside)}/AGENTS.md`)).rejects.toThrow(/leads outside/)
     })
 
     it('refuses a site folder that is a symlink out of the root', async () => {
-        await writeFiles(env.outside, { 'package.json': SITE_PACKAGE, 'AGENTS.md': 'secret' })
+        writeFiles(env.outside, { 'package.json': SITE_PACKAGE, 'AGENTS.md': 'secret' })
         await fs.symlink(env.outside, path.join(env.root, 'linked'))
         await open()
         await expect(read('nera://site/linked/AGENTS.md')).rejects.toThrow(/leads outside/)
