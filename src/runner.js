@@ -72,16 +72,16 @@ export function npmCommand(execPath = process.execPath, own = ownNpm()) {
  */
 export function commandFor(command, cwd) {
     switch (command) {
-    case 'nera':
-        return { file: process.execPath, prefix: [neraBin(cwd)] }
-    case 'npm':
-        return npmCommand()
-    case 'node':
-        return { file: process.execPath, prefix: [] }
-    case 'tar':
-        return { file: 'tar', prefix: [] }
-    default:
-        throw new Error(`Unknown command "${command}": the runner starts nera, npm, node or tar only.`)
+        case 'nera':
+            return { file: process.execPath, prefix: [neraBin(cwd)] }
+        case 'npm':
+            return npmCommand()
+        case 'node':
+            return { file: process.execPath, prefix: [] }
+        case 'tar':
+            return { file: 'tar', prefix: [] }
+        default:
+            throw new Error(`Unknown command "${command}": the runner starts nera, npm, node or tar only.`)
     }
 }
 

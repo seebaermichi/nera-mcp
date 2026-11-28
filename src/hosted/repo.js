@@ -80,7 +80,7 @@ export function repoPath(input, label = 'path') {
     if (segments.some((segment) => segment === '..' || segment === '.')) {
         throw new ToolError(`The ${label} "${input}" contains "." or ".." segments. Give the path inside the repository directly, e.g. pages/about.md.`)
     }
-    if (/[\0-\x1f]/.test(input)) {
+    if (/\p{Cc}/u.test(input)) {
         throw new ToolError(`The ${label} "${input}" contains a control character.`)
     }
     return input

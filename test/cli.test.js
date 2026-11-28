@@ -227,7 +227,7 @@ describe('create_site', () => {
     it.each([
         ['../escape', /Invalid site folder/],
         ['a/b', /Invalid site folder/],
-        [env => env.outside, /Invalid site folder/],
+        [(env) => env.outside, /Invalid site folder/],
         ['--starter=evil', /Invalid site folder/],
         ['site', /already exists/],
     ])('refuses the target %s', async (name, message) => {
@@ -246,7 +246,7 @@ describe('create_site', () => {
 
     it.each([
         ['../outside', /contains "\.\."/],
-        [env => env.outside, /leads outside/],
+        [(env) => env.outside, /leads outside/],
         ['--yes', /Invalid starter/],
     ])('refuses the starter %s', async (starter, message) => {
         const result = await mcp.call('create_site', { name: 'new', starter: typeof starter === 'function' ? starter(env) : starter })

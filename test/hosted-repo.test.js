@@ -60,6 +60,7 @@ describe('repoPath', () => {
         ['pages//about.md', /empty segment/],
         ['pages/', /empty segment/],
         ['pages/a\nb.md', /control character/],
+        ['pages/a\u007fb.md', /control character/],
     ])('refuses %j', (input, message) => {
         expect(() => repoPath(input)).toThrow(ToolError)
         expect(() => repoPath(input)).toThrow(message)

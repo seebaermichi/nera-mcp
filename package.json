@@ -3,6 +3,19 @@
     "version": "1.4.0",
     "description": "A local MCP server for Nera: lets an AI assistant create, edit, build, validate, preview and publish Nera static sites under one folder",
     "type": "module",
+    "bin": {
+        "nera-mcp": "bin/nera-mcp.js"
+    },
+    "scripts": {
+        "lint": "nera-stan",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "prepack": "node scripts/fetch-docs.js && node scripts/sync-skill.js",
+        "mcpb": "node scripts/fetch-docs.js && node scripts/build-mcpb.js",
+        "skill": "node scripts/sync-skill.js",
+        "version": "node scripts/sync-version.js && git add .claude-plugin/plugin.json",
+        "prepare": "husky"
+    },
     "files": [
         ".claude-plugin/icon.png",
         ".claude-plugin/plugin.json",
@@ -12,15 +25,6 @@
         "src",
         "CHANGELOG.md"
     ],
-    "scripts": {
-        "lint": "eslint .",
-        "test": "vitest",
-        "prepack": "node scripts/fetch-docs.js && node scripts/sync-skill.js",
-        "mcpb": "node scripts/fetch-docs.js && node scripts/build-mcpb.js",
-        "skill": "node scripts/sync-skill.js",
-        "version": "node scripts/sync-version.js && git add .claude-plugin/plugin.json",
-        "prepare": "husky"
-    },
     "keywords": [
         "nera",
         "mcp",
@@ -39,16 +43,17 @@
         "url": "https://github.com/seebaermichi/nera-mcp/issues"
     },
     "homepage": "https://github.com/seebaermichi/nera-mcp#readme",
-    "engines": {
-        "node": ">=22.12.0"
-    },
     "publishConfig": {
         "access": "public"
+    },
+    "engines": {
+        "node": ">=22.12.0"
     },
     "dependencies": {
         "@modelcontextprotocol/sdk": "^1.32.2",
         "@nera-static/core": "^4.18.3",
-        "@nera-static/nera": "^1.27.0",
+        "@nera-static/nera": "^1.31.0",
+        "@nera-static/plugin-utils": "^1.9.0",
         "express": "^5.3.0",
         "semver": "^7.8.6",
         "yaml": "^2.9.1",
@@ -56,12 +61,21 @@
     },
     "devDependencies": {
         "@anthropic-ai/mcpb": "^2.1.2",
-        "eslint": "^10.15.0",
+        "@nera-static/stan": "^1.1.0",
+        "@nera-static/test-utils": "^1.1.0",
         "husky": "^9.1.7",
         "vitest": "^5.1.1"
     },
-    "bin": {
-        "nera-mcp": "bin/nera-mcp.js"
-    },
-    "mcpName": "io.github.seebaermichi/nera-mcp"
+    "mcpName": "io.github.seebaermichi/nera-mcp",
+    "nera-stan": {
+        "variants": {
+            ".github/workflows/test.yml": "windows-smoke",
+            ".github/workflows/publish.yml": "desktop-release"
+        },
+        "skip": {
+            "nera/no-local-helper": "removed in step 5",
+            "nera/test-helpers": "removed in step 5",
+            "@stylistic/max-len": "removed in step 5"
+        }
+    }
 }

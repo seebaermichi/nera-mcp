@@ -4,7 +4,7 @@ import { ok, tool, ToolError } from './results.js'
 
 /**
  * The three catalogs, as the tools and resources present them. The registry
- * search itself is the CLI's `listCatalog` (ROADMAP principle 4).
+ * search itself is the CLI's `listCatalog`: one logic, many front ends.
  */
 export const KINDS = {
     starters: {
