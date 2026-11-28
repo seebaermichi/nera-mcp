@@ -181,7 +181,9 @@ describe('hasNodeSqlite', () => {
         ['23.3.0', false],
         ['23.4.0', true],
         ['24.0.0', true],
+        ['25.2.1', true],
         ['20.19.0', false],
+        ['21.9.0', false],
     ])('%s → %s', (version, expected) => {
         expect(hasNodeSqlite(version)).toBe(expected)
     })

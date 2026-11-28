@@ -1,8 +1,9 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { isInside } from '@nera-static/plugin-utils/urls'
 import { z } from 'zod'
 import { NO_WRITE_SEGMENTS, composePage, parsePage, refuseSecrets, refuseSegments, requireLayout } from '../pages.js'
-import { isInside, resolveInRoot } from '../paths.js'
+import { resolveInRoot } from '../paths.js'
 import { ok, tool, ToolError } from '../results.js'
 import { relativeTo, resolveSite, siteFolders, siteInput } from './sites.js'
 

@@ -1,15 +1,13 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { hasErrors, validate } from '@nera-static/nera'
+import { pluginPackage } from '@nera-static/plugin-utils/packages'
 import { z } from 'zod'
 import { resolveInRoot } from '../paths.js'
 import { ok, tool, ToolError } from '../results.js'
 import { childEnv } from '../runner.js'
 import { relativeTo, resolveSite, siteFolders, siteInput } from './sites.js'
 
-const PLUGIN_SCOPE = '@nera-static/'
-const PLUGIN_NAME = /^[a-z0-9][a-z0-9-]*$/
-const NOT_PLUGINS = new Set(['utils'])
 /** A folder name `nera new` accepts, or `.` for the root itself. */
 const SITE_FOLDER = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 /** A theme or starter package: a bare name (`blog`) or an npm package (`@scope/name`, `nera-starter-x`). */
@@ -64,17 +62,22 @@ async function starterArg(ctx, starter) {
 }
 
 /**
- * The npm package of an `add_plugin` spec, in the same forms the CLI's
- * addPlugin takes: `@nera-static/plugin-<name>`, `plugin-<name>` or just
- * `<name>`; anything else (another scope, a version, a path, a URL) is
- * refused.
+ * The npm package of an `add_plugin` spec, by the rule the CLI's addPlugin
+ * uses (`pluginPackage`): `@nera-static/plugin-<name>`, `plugin-<name>` or
+ * just `<name>`; anything else (another scope, a version, a path, a URL) is
+ * refused with a pointer to list_plugins.
+ *
+ * @param {string} spec
+ * @returns {{ name: string, pkg: string }}
+ * @throws {ToolError}
  */
-function pluginPackage(spec) {
-    const name = spec.replace(new RegExp(`^(${PLUGIN_SCOPE}plugin-|plugin-)`), '')
-    if (!PLUGIN_NAME.test(name) || NOT_PLUGINS.has(name)) {
+function addPluginPackage(spec) {
+    try {
+        return pluginPackage(spec)
+    } catch (error) {
+        if (!(error instanceof TypeError)) throw error
         throw new ToolError(`"${spec}" is not a Nera plugin. Pass an official plugin as \`@nera-static/plugin-<name>\`, \`plugin-<name>\` or just \`<name>\` (e.g. \`sitemap\`); call list_plugins for the catalog.`)
     }
-    return { name, pkg: `${PLUGIN_SCOPE}plugin-${name}` }
 }
 
 /**
@@ -191,7 +194,7 @@ export function registerCliTools(server, ctx) {
             plugin: z.string().describe('The plugin, as `@nera-static/plugin-<name>`, `plugin-<name>` or just `<name>` (e.g. `sitemap`, `tags`).'),
         },
     }, tool(async ({ site, plugin }, { signal }) => {
-        const { name, pkg } = pluginPackage(plugin)
+        const { name, pkg } = addPluginPackage(plugin)
         const resolved = await resolveSite(ctx, site)
         // addPlugin writes `<folders.config>/<name>.yaml` without checking
         // where it leads, so a config folder or file that is a symbolic link

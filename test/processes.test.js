@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createProcesses } from '../src/processes.js'
-import { meetsFloor, pendingAction, previewUrl } from '../src/tools/long-running.js'
+import { pendingAction, previewUrl } from '../src/tools/long-running.js'
 import { connect, fakeWindowsSpawn, makeRoot, siteFiles, textOf, writeFiles } from './helpers.js'
 
 /**
@@ -265,6 +265,7 @@ describe('publish', () => {
 describe('publish on a site whose CLI is too old', () => {
     it.each([
         ['1.26.0', '{"name":"@nera-static/nera","version":"1.26.0"}', 'runs @nera-static/nera 1.26.0;'],
+        ['a prerelease of the floor', '{"name":"@nera-static/nera","version":"1.27.0-beta.1"}', 'runs @nera-static/nera 1.27.0-beta.1;'],
         ['no version', '{"name":"@nera-static/nera"}', 'runs a @nera-static/nera whose version cannot be read;'],
     ])('refuses a site on %s before starting anything', async (_, manifest, runs) => {
         await writeFiles(env.site, { 'node_modules/@nera-static/nera/package.json': manifest })
@@ -287,28 +288,6 @@ describe('publish on a site whose CLI is too old', () => {
         expect(result.structuredContent.state).toBe('running')
         expect((await mcp.call('preview', { site: 'site' })).isError).toBeFalsy()
         expect((await callsLog()).map(({ command }) => command)).toEqual(['publish', 'dev'])
-    })
-})
-
-describe('meetsFloor', () => {
-    it.each([
-        ['1.27.0', true],
-        ['1.27.1', true],
-        ['1.28.0', true],
-        ['2.0.0', true],
-        ['1.100.0', true],
-        ['1.27.0+build.5', true],
-        ['1.27.1-beta.1', true],
-        ['1.26.9', false],
-        ['1.9.0', false],
-        ['0.30.0', false],
-        ['1.27.0-beta.1', false],
-        ['1.27', false],
-        ['v1.27.0', false],
-        ['', false],
-        [null, false],
-    ])('%s against 1.27.0 → %s', (version, expected) => {
-        expect(meetsFloor(version, '1.27.0')).toBe(expected)
     })
 })
 

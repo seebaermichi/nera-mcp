@@ -1,8 +1,10 @@
 // The hosted mode's configuration (L7b), read by the bin before anything else
-// of `src/hosted/` loads. It has no imports on purpose: the bin calls it before
-// it knows whether this Node has `node:sqlite`, which `store.js` needs.
+// of `src/hosted/` loads. It imports nothing of `src/hosted/` on purpose: the
+// bin calls it before it knows whether this Node has `node:sqlite`, which
+// `store.js` needs.
 // Values come from the environment, never from the command line, so no secret
 // shows up in `ps`; no error message ever quotes a value.
+import { satisfiesFloor } from '@nera-static/plugin-utils/guard'
 
 /** The environment variables the hosted mode needs, with what each one is. */
 export const HOSTED_ENV = Object.freeze({
@@ -13,8 +15,10 @@ export const HOSTED_ENV = Object.freeze({
     NERA_MCP_GITHUB_CLIENT_SECRET: 'the GitHub App\'s client secret',
 })
 
-/** The first Node releases with an unflagged `node:sqlite`, per major line. */
-const SQLITE_SINCE = Object.freeze({ 22: 13, 23: 4 })
+/** The first Node releases with an unflagged `node:sqlite` on the 22 and 23 lines. */
+const SQLITE_SINCE = Object.freeze({ 22: '22.13.0', 23: '23.4.0' })
+/** The floor for every other line: 24 and later have it from their first release, older lines never. */
+const SQLITE_OTHER_LINES = '24.0.0'
 
 /** A configuration the hosted mode cannot start with; the message is safe to print. */
 export class HostedConfigError extends Error {
@@ -31,9 +35,8 @@ export class HostedConfigError extends Error {
  * @returns {boolean}
  */
 export function hasNodeSqlite(version) {
-    const [major, minor] = version.split('.').map(Number)
-    if (major in SQLITE_SINCE) return minor >= SQLITE_SINCE[major]
-    return major > 23
+    const major = Number.parseInt(version, 10)
+    return satisfiesFloor(version, SQLITE_SINCE[major] ?? SQLITE_OTHER_LINES)
 }
 
 /**

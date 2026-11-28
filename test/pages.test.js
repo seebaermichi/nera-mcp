@@ -7,26 +7,42 @@ import {
     refuseSecrets,
     refuseSegments,
     requireLayout,
-    splitPage,
     withTrailingNewline,
 } from '../src/pages.js'
 import { ToolError } from '../src/results.js'
 
-describe('splitPage', () => {
+describe('splitting a page as the build does', () => {
     it('splits frontmatter and body at the fences', () => {
-        expect(splitPage('---\nlayout: a\n---\n\n# Hi\n')).toEqual({ yamlText: 'layout: a', body: '\n# Hi\n' })
+        expect(parsePage('---\nlayout: a\n---\nbody')).toEqual({ frontmatter: { layout: 'a' }, body: 'body', error: null })
     })
 
-    it('reads CRLF like LF', () => {
-        expect(splitPage('---\r\nlayout: a\r\n---\r\nbody')).toEqual({ yamlText: 'layout: a', body: 'body' })
+    it('reads CRLF and a lone CR like LF', () => {
+        expect(parsePage('---\r\nlayout: a\r\n---\r\nbody')).toEqual({ frontmatter: { layout: 'a' }, body: 'body', error: null })
+        expect(parsePage('---\rlayout: a\r---\rbody')).toEqual({ frontmatter: { layout: 'a' }, body: 'body', error: null })
     })
 
     it('takes a page without a first fence as body only', () => {
-        expect(splitPage('# Hi\n---\n')).toEqual({ yamlText: null, body: '# Hi\n---\n' })
+        expect(parsePage('# Hi\n---\n')).toEqual({ frontmatter: {}, body: '# Hi\n---\n', error: null })
+    })
+
+    it('takes a `--- ` first line for no fence, and keeps it in the body', () => {
+        expect(parsePage('--- \nlayout: a\n---\n')).toEqual({ frontmatter: {}, body: '--- \nlayout: a\n---\n', error: null })
+        expect(composePage('--- \n# Hi\n', { layout: 'a' })).toBe('---\nlayout: a\n---\n--- \n# Hi\n')
     })
 
     it('takes everything after an unclosed fence as frontmatter', () => {
-        expect(splitPage('---\nlayout: a\ntitle: b')).toEqual({ yamlText: 'layout: a\ntitle: b', body: '' })
+        expect(parsePage('---\nlayout: a\ntitle: b')).toEqual({ frontmatter: { layout: 'a', title: 'b' }, body: '', error: null })
+    })
+})
+
+describe('reading frontmatter as the build does', () => {
+    it('keeps an unquoted date as the text written', () => {
+        expect(parsePage('---\nlayout: a\ndate: 2026-11-28\n---\n').frontmatter.date).toBe('2026-11-28')
+    })
+
+    it('resolves merge keys and lets a repeated key take the last value', () => {
+        expect(parsePage('---\nbase: &b { layout: a }\n<<: *b\ntitle: x\ntitle: y\n---\n').frontmatter)
+            .toEqual({ base: { layout: 'a' }, layout: 'a', title: 'y' })
     })
 })
 

@@ -5,6 +5,7 @@
 // the hosted repo tools apply them to a file on disk and a file on GitHub alike.
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
+import { FRONTMATTER_OPTIONS, splitFrontmatter } from '@nera-static/plugin-utils/frontmatter'
 import yaml from 'yaml'
 import { ToolError } from './results.js'
 
@@ -17,23 +18,23 @@ export const SECRET_FILE = /^(\.env(\..*)?|\.npmrc)$/
 export const NO_WRITE_SEGMENTS = new Set(['node_modules'])
 
 /**
- * Splits a page into its frontmatter YAML and its Markdown body, the way the
- * build reads it: a `---` first line opens the block, the next `---` line
- * closes it (no closing line: the rest is frontmatter).
+ * The YAML options page frontmatter is read with: core's
+ * (`FRONTMATTER_OPTIONS`, so merge keys and repeated keys behave as in the
+ * build) without the `timestamp` tag, so an unquoted `date: 2026-11-28` stays
+ * the text the author wrote instead of becoming a date-time.
+ */
+const PAGE_YAML_OPTIONS = Object.freeze({ ...FRONTMATTER_OPTIONS, customTags: Object.freeze([]) })
+
+/**
+ * Splits a page into its frontmatter YAML and its Markdown body by the
+ * build's rule (`splitFrontmatter`); a page without a `---` first line is
+ * body only.
  *
  * @param {string} raw the file's text
  * @returns {{ yamlText: string|null, body: string }} `yamlText` null when the page has no frontmatter
  */
-export function splitPage(raw) {
-    // markdown-it, which the build parses pages with, reads CRLF as LF.
-    const lines = raw.replace(/\r\n/g, '\n').split('\n')
-    if (lines[0] !== FENCE) return { yamlText: null, body: raw }
-    const close = lines.indexOf(FENCE, 1)
-    if (close === -1) return { yamlText: lines.slice(1).join('\n'), body: '' }
-    return {
-        yamlText: lines.slice(1, close).join('\n'),
-        body: lines.slice(close + 1).join('\n'),
-    }
+function pageParts(raw) {
+    return splitFrontmatter(raw) ?? { yamlText: null, body: raw }
 }
 
 /**
@@ -43,7 +44,7 @@ export function splitPage(raw) {
  * @returns {{ doc: import('yaml').Document|null, error: string|null }}
  */
 export function parseFrontmatter(yamlText) {
-    const doc = yaml.parseDocument(yamlText ?? '', { merge: true, uniqueKeys: false })
+    const doc = yaml.parseDocument(yamlText ?? '', PAGE_YAML_OPTIONS)
     if (doc.errors.length) {
         return { doc: null, error: doc.errors[0].message }
     }
@@ -62,7 +63,7 @@ export function parseFrontmatter(yamlText) {
  * @returns {{ frontmatter: object|null, body: string, error: string|null }}
  */
 export function parsePage(raw) {
-    const { yamlText, body } = splitPage(raw)
+    const { yamlText, body } = pageParts(raw)
     const { doc, error } = parseFrontmatter(yamlText)
     return { frontmatter: doc ? (doc.toJS() ?? {}) : null, body: body.replace(/^\n+/, ''), error }
 }
@@ -129,7 +130,7 @@ export function requireLayout(frontmatter) {
  * @returns {string}
  */
 export function composePage(raw, frontmatter, body) {
-    const existing = raw === null ? null : splitPage(raw)
+    const existing = raw === null ? null : pageParts(raw)
     const head = `${FENCE}\n${frontmatterText(existing?.yamlText ?? null, frontmatter)}${FENCE}\n`
     return body === undefined
         ? head + (existing?.body ?? '')

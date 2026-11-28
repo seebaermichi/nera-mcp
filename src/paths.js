@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { isInside } from '@nera-static/plugin-utils/urls'
 
 /**
  * A path a tool was given that points outside the folder it may touch, or that
@@ -99,17 +100,4 @@ async function isDanglingLink(candidate) {
     } catch {
         return false
     }
-}
-
-/**
- * Whether `target` is `base` itself or lies below it. Both must be real,
- * absolute paths (from `realRoot` / `resolveInRoot`).
- *
- * @param {string} base
- * @param {string} target
- * @returns {boolean}
- */
-export function isInside(base, target) {
-    const relative = path.relative(base, target)
-    return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))
 }

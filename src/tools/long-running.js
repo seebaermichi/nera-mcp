@@ -1,3 +1,4 @@
+import { satisfiesFloor } from '@nera-static/plugin-utils/guard'
 import { z } from 'zod'
 import { freePort } from '../processes.js'
 import { ok, tool, ToolError } from '../results.js'
@@ -108,31 +109,6 @@ export function pendingAction(stderr) {
 function lastProgress(stderr) {
     const last = lines(stderr).findLast((line) => eventOf(line) === null) ?? ''
     return last.length > PROGRESS_MAX ? `${last.slice(0, PROGRESS_MAX)}…` : last
-}
-
-/** `x.y.z` with an optional `-prerelease` (and `+build`, ignored), or null. */
-function parseVersion(version) {
-    const match = typeof version === 'string' && version.match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/)
-    return match ? { numbers: match.slice(1, 4).map(Number), prerelease: match[4] !== undefined } : null
-}
-
-/**
- * Whether `version` is `floor` or later, by semver precedence: major, minor
- * and patch compared as numbers, and a prerelease of a version (`1.27.0-beta.1`)
- * below that version. Anything that is no `x.y.z` version is not.
- *
- * @param {string|null} version
- * @param {string} floor an `x.y.z` version without a prerelease
- * @returns {boolean}
- */
-export function meetsFloor(version, floor) {
-    const have = parseVersion(version)
-    if (!have) return false
-    const need = parseVersion(floor).numbers
-    for (let i = 0; i < 3; i++) {
-        if (have.numbers[i] !== need[i]) return have.numbers[i] > need[i]
-    }
-    return !have.prerelease
 }
 
 /**
@@ -265,7 +241,7 @@ export function registerLongRunningTools(server, ctx) {
         if (!run) {
             // an older CLI announces no browser step as an event, so the user would never see the sign-in code
             const version = neraVersion(resolved.dir)
-            if (!meetsFloor(version, PUBLISH_CLI_FLOOR)) {
+            if (!satisfiesFloor(version, PUBLISH_CLI_FLOOR)) {
                 const runs = version ? `@nera-static/nera ${version}` : 'a @nera-static/nera whose version cannot be read'
                 throw new ToolError(`Publishing "${resolved.site}" runs ${runs}; publish needs ${PUBLISH_CLI_FLOOR} or later. Run \`npm update\` in the site, then call publish again.`)
             }

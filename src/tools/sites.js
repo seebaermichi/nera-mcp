@@ -1,13 +1,14 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { resolveSiteModel } from '@nera-static/core'
+import { isPluginPackage } from '@nera-static/plugin-utils/packages'
+import { byString } from '@nera-static/plugin-utils/sort'
+import { isInside } from '@nera-static/plugin-utils/urls'
 import { z } from 'zod'
-import { isInside, resolveInRoot } from '../paths.js'
+import { resolveInRoot } from '../paths.js'
 import { ok, tool, ToolError } from '../results.js'
 
 const CLI_PACKAGE = '@nera-static/nera'
-const PLUGIN_PREFIX = '@nera-static/plugin-'
-const NOT_PLUGINS = new Set(['@nera-static/plugin-utils'])
 /** How deep `list_sites` looks below the root (the root itself is depth 0). */
 const MAX_SITE_DEPTH = 3
 const SKIPPED_FOLDERS = new Set(['node_modules', 'public'])
@@ -60,8 +61,8 @@ export function neraRange(pkg) {
  */
 export function sitePlugins(pkg) {
     return Object.keys(allDependencies(pkg))
-        .filter((name) => name.startsWith(PLUGIN_PREFIX) && !NOT_PLUGINS.has(name))
-        .sort()
+        .filter(isPluginPackage)
+        .sort(byString)
 }
 
 /**
@@ -120,7 +121,7 @@ async function listPages(dir, pagesDir) {
         .map((entry) => path.join(entry.parentPath, entry.name))
         .filter((file) => isInside(pagesDir, file))
         .map((file) => relativeTo(dir, file))
-        .sort()
+        .sort(byString)
 }
 
 /**
@@ -153,7 +154,7 @@ export async function findSites(root) {
         }
     }
     await visit(root, 0)
-    return found.sort((a, b) => a.site.localeCompare(b.site))
+    return found.sort((a, b) => byString(a.site, b.site))
 }
 
 /**

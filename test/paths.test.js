@@ -90,6 +90,16 @@ describe('resolveInRoot', () => {
         expect(await resolveInRoot(root, 'pages-link/index.md')).toBe(path.join(root, 'site', 'pages', 'index.md'))
     })
 
+    it('accepts a child folder named "..foo"', async () => {
+        expect(await resolveInRoot(root, '..foo/new.md')).toBe(path.join(root, '..foo', 'new.md'))
+    })
+
+    it('refuses a symlink to a sibling folder named "..foo"', async () => {
+        await fs.mkdir(path.join(tmp, '..foo'))
+        await fs.symlink(path.join(tmp, '..foo'), path.join(root, 'site', 'sibling'))
+        await expect(resolveInRoot(root, 'site/sibling/new.md')).rejects.toThrow(/leads outside/)
+    })
+
     it('refuses a path through a broken symlink', async () => {
         await fs.symlink(path.join(outside, 'gone'), path.join(root, 'site', 'dangling'))
         await expect(resolveInRoot(root, 'site/dangling/new.md')).rejects.toThrow(/broken symbolic link/)
