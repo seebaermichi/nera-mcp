@@ -343,6 +343,44 @@ describe('validate', () => {
         await expectNoCheckout()
     })
 
+    it('reads a layout as the validator does: a fence left open, merge keys and dot folders', async () => {
+        const escape = '../../../../../outside/nothing.pug'
+        for (const page of [
+            // no closing `---`: the rest of the file is the frontmatter
+            `---\nlayout: ${escape}\n`,
+            // a `<<` merge key, which the build and the validator resolve
+            `---\nbase: &base\n  layout: ${escape}\n<<: *base\n---\n`,
+        ]) {
+            await useTarball({ ...SITE_FILES, 'pages/leak.md': page })
+            expectError(await session.call('validate', { site: SITE }), /The layout of pages\/leak\.md \(".*"\) points outside the repository/)
+        }
+
+        // a dot folder the validator skips, as the build does
+        await useTarball({ ...SITE_FILES, 'pages/.drafts/leak.md': `---\nlayout: ${escape}\n---\n` })
+        const drafts = await session.call('validate', { site: SITE })
+        expect(drafts.isError).toBeFalsy()
+        expect(JSON.stringify(drafts)).not.toContain('.drafts')
+        await expectNoCheckout()
+    })
+
+    it('counts a folder named ..foo as inside the repository, a sibling site..foo as outside', async () => {
+        // theme/views/../../..foo is the checkout's own ..foo folder
+        await useTarball({
+            ...SITE_FILES,
+            'config/app.yaml': 'name: My site\nfolders:\n  pages: ./..pages\n',
+            '..pages/index.md': '---\nlayout: ../../..foo/default.pug\n---\n',
+            '..foo/default.pug': 'p= meta.title\n',
+        })
+        const inside = await session.call('validate', { site: SITE })
+        expect(inside.isError).toBeFalsy()
+        expect(inside.structuredContent.results).not.toContainEqual(expect.objectContaining({ rule: 'layout-unresolved' }))
+
+        // three levels up from theme/views is the checkout's parent, beside the site folder
+        await useTarball({ ...SITE_FILES, 'pages/leak.md': '---\nlayout: ../../../site..foo/default.pug\n---\n' })
+        expectError(await session.call('validate', { site: SITE }), /The layout of pages\/leak\.md \(".*"\) points outside the repository/)
+        await expectNoCheckout()
+    })
+
     it('refuses a Pug include or extends that leaves the repository, in the site\'s views and in the theme package', async () => {
         await writeFiles(outside, { 'server.pug': `include ${SECRET}\n` })
         for (const [files, pattern] of [

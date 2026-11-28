@@ -6,6 +6,7 @@
 // unpublished commits, or no draft at all, pushes nothing, so no deploy is
 // started for nothing. The build itself runs in the site's own Actions run;
 // both tools only report it, with the address the site is served at.
+import { setTimeout as sleepFor } from 'node:timers/promises'
 import { z } from 'zod'
 import { ok, ToolError } from '../../results.js'
 import { GitHubError } from '../github.js'
@@ -21,8 +22,6 @@ export const DEPLOY_WORKFLOW = 'deploy.yml'
 export const RUN_LOOKUPS = 5
 /** The pause between two lookups. */
 export const RUN_LOOKUP_MS = 2000
-
-const sleepFor = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * The `origin` of `config/app.yaml` when it is an http(s) address.
@@ -75,7 +74,7 @@ export function registerHostedPublishTools(server, { repos, sleep = sleepFor }) 
     const { openSite, appConfigAt } = createSiteAccess(repos)
 
     /** The address the site is served at: GitHub Pages', else `origin` in config/app.yaml on main. */
-    async function siteUrl(target) {
+    async function deployedUrl(target) {
         const pages = await lookup(() => target.client.pagesUrl(target.site))
         if (pages) return pages
         const config = await lookup(() => appConfigAt(target, BASE_BRANCH))
@@ -104,7 +103,7 @@ export function registerHostedPublishTools(server, { repos, sleep = sleepFor }) 
     /** The result of a publish that pushed nothing. */
     async function nothingPublished(target, reason) {
         const run = await lookup(() => target.client.latestRun(target.site, DEPLOY_WORKFLOW))
-        const url = await siteUrl(target)
+        const url = await deployedUrl(target)
         return ok(
             { site: target.site, published: false, commits: 0, commit: null, run, url },
             `${reason} Nothing was pushed to ${BASE_BRANCH}, so no deploy was started. ${runText(run)}${url ? ` The site is at ${url}.` : ''}`,
@@ -132,7 +131,7 @@ export function registerHostedPublishTools(server, { repos, sleep = sleepFor }) 
             return nothingPublished(target, `The changes of "${target.site}" are already live on ${BASE_BRANCH}, or were published by another call in the meantime.`)
         }
         const run = await runFor(target, merged.sha)
-        const url = await siteUrl(target)
+        const url = await deployedUrl(target)
         const runSentence = run
             ? runText(run)
             : `GitHub has not started the deploy run yet; call preview in a minute to see it. If none appears, the repository has no .github/workflows/${DEPLOY_WORKFLOW} — \`nera publish\` sets it up once.`
@@ -151,7 +150,7 @@ export function registerHostedPublishTools(server, { repos, sleep = sleepFor }) 
         const target = await openSite(site)
         const ahead = await draftAhead(target)
         const run = await lookup(() => target.client.latestRun(target.site, DEPLOY_WORKFLOW))
-        const url = await siteUrl(target)
+        const url = await deployedUrl(target)
         const where = url
             ? `"${target.site}" is served at ${url}.`
             : `No address found for "${target.site}": GitHub Pages is not set up for it and config/app.yaml has no origin.`

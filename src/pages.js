@@ -21,9 +21,11 @@ export const NO_WRITE_SEGMENTS = new Set(['node_modules'])
  * The YAML options page frontmatter is read with: core's
  * (`FRONTMATTER_OPTIONS`, so merge keys and repeated keys behave as in the
  * build) without the `timestamp` tag, so an unquoted `date: 2026-11-28` stays
- * the text the author wrote instead of becoming a date-time.
+ * the text the author wrote instead of becoming a date-time. The hosted
+ * checkout (src/hosted/checkout.js) reads layouts with them too, as the
+ * validator does.
  */
-const PAGE_YAML_OPTIONS = Object.freeze({ ...FRONTMATTER_OPTIONS, customTags: Object.freeze([]) })
+export const PAGE_YAML_OPTIONS = Object.freeze({ ...FRONTMATTER_OPTIONS, customTags: Object.freeze([]) })
 
 /**
  * Splits a page into its frontmatter YAML and its Markdown body by the

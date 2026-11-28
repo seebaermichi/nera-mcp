@@ -8,6 +8,7 @@
 // the page rules live in src/pages.js. Every call goes through the injected
 // `fetch`, so tests never touch the network, and no message it builds can
 // carry the token.
+import { byString } from '@nera-static/plugin-utils/sort'
 import { ToolError } from '../results.js'
 import { GitHubError } from './github.js'
 
@@ -114,8 +115,11 @@ export function commitMessage(message) {
     return message
 }
 
-/** `path` with each segment percent-encoded, for an API URL. */
-function encodePath(path) {
+/**
+ * `path` with each segment percent-encoded (`#` and `?` too), for a GitHub API
+ * URL. Not plugin-utils' `encodePath`, which keeps `#` and `?` for a site URL.
+ */
+function apiPath(path) {
     return path.split('/').map(encodeURIComponent).join('/')
 }
 
@@ -187,19 +191,19 @@ export function createRepoClient({ token, fetch = globalThis.fetch, apiUrl = 'ht
 
     /** The commit a branch points at, null when the branch does not exist. */
     async function branchHead(repo, branch) {
-        const { status, body } = await request('GET', `${repoUrl(repo)}/git/ref/heads/${encodePath(branch)}`, { accept: [404] })
+        const { status, body } = await request('GET', `${repoUrl(repo)}/git/ref/heads/${apiPath(branch)}`, { accept: [404] })
         return status === 404 ? null : body.object.sha
     }
 
     /** Points `branch` at `sha` without force; false when GitHub refuses (422: not a fast-forward). */
     async function moveBranch(repo, branch, sha) {
-        const { status } = await request('PATCH', `${repoUrl(repo)}/git/refs/heads/${encodePath(branch)}`, { body: { sha, force: false }, accept: [422] })
+        const { status } = await request('PATCH', `${repoUrl(repo)}/git/refs/heads/${apiPath(branch)}`, { body: { sha, force: false }, accept: [422] })
         return status !== 422
     }
 
     /** Deletes the draft branch; nothing happens when it is already gone. */
     async function deleteDraft(repo) {
-        await request('DELETE', `${repoUrl(repo)}/git/refs/heads/${encodePath(DRAFT_BRANCH)}`, { accept: [404, 422] })
+        await request('DELETE', `${repoUrl(repo)}/git/refs/heads/${apiPath(DRAFT_BRANCH)}`, { accept: [404, 422] })
     }
 
     /**
@@ -250,7 +254,7 @@ export function createRepoClient({ token, fetch = globalThis.fetch, apiUrl = 'ht
                     })
                 }
             }
-            return [...repos.values()].sort((a, b) => a.site.localeCompare(b.site))
+            return [...repos.values()].sort((a, b) => byString(a.site, b.site))
         },
 
         branchHead,
@@ -266,7 +270,7 @@ export function createRepoClient({ token, fetch = globalThis.fetch, apiUrl = 'ht
          * @returns {Promise<{type: 'file', content: Buffer|null, size: number, sha: string} | {type: 'dir'} | {type: 'symlink'} | null>} null when nothing is at `path`
          */
         async readFile(repo, path, ref, { maxBytes = Infinity } = {}) {
-            const { status, body } = await request('GET', `${repoUrl(repo)}/contents/${encodePath(repoPath(path))}?ref=${encodeURIComponent(ref)}`, { accept: [404] })
+            const { status, body } = await request('GET', `${repoUrl(repo)}/contents/${apiPath(repoPath(path))}?ref=${encodeURIComponent(ref)}`, { accept: [404] })
             if (status === 404) return null
             if (Array.isArray(body) || body.type === 'dir') return { type: 'dir' }
             // The contents API follows a symbolic link to a file and answers

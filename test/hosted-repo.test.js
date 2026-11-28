@@ -108,6 +108,12 @@ describe('listRepos', () => {
         ])
     })
 
+    it('sorts by code unit, the same in every locale: an uppercase owner first', async () => {
+        github.addRepo('Zeta/site', {})
+        github.addRepo('acme/docs', {})
+        expect((await client.listRepos()).map(({ site }) => site)).toEqual(['Zeta/site', 'acme/docs', SITE])
+    })
+
     it('follows the pages of a long listing', async () => {
         for (let i = 0; i < 100; i += 1) github.addRepo(`octo/extra-${String(i).padStart(3, '0')}`, {})
         const repos = await client.listRepos()

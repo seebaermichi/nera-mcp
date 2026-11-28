@@ -13,6 +13,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { computeFolders, defaultSettings } from '@nera-static/core'
+import { isPlainObject } from '@nera-static/plugin-utils/values'
 import yaml from 'yaml'
 import { z } from 'zod'
 import { parsePage, refuseSecrets } from '../../pages.js'
@@ -90,7 +91,7 @@ function parseAppConfig(file) {
     }
     try {
         const parsed = yaml.parse(file.content.toString('utf8')) || {}
-        if (typeof parsed !== 'object' || Array.isArray(parsed)) {
+        if (!isPlainObject(parsed)) {
             return { appConfig: {}, appConfigError: 'config/app.yaml is not a list of `key: value` lines.' }
         }
         return { appConfig: parsed, appConfigError: null }

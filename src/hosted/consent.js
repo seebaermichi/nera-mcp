@@ -13,6 +13,7 @@
 // attacker approved in their own browser is refused at the GitHub callback,
 // which checks the same cookie.
 import { createHash } from 'node:crypto'
+import { escapeHtml } from '@nera-static/plugin-utils/html'
 
 /** Where the consent form posts to; step 3 mounts the route here. */
 export const CONSENT_PATH = '/oauth/consent'
@@ -49,16 +50,6 @@ export const CONSENT_HEADERS = Object.freeze({
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
 })
-
-/**
- * Escapes text for HTML element content and double-quoted attributes.
- *
- * @param {unknown} value
- * @returns {string}
- */
-export function escapeHtml(value) {
-    return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' })[char])
-}
 
 /**
  * What the page shows as the place the client sends the user back to: the

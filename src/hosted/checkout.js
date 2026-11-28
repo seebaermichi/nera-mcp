@@ -16,8 +16,14 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { gunzip as gunzipCallback } from 'node:zlib'
 import { computeFolders, defaultSettings, makeLayeredResolver, resolveEntry, resolveSiteModel } from '@nera-static/core'
+import { walkFiles } from '@nera-static/plugin-utils/files'
+import { splitFrontmatter } from '@nera-static/plugin-utils/frontmatter'
+import { themePackage } from '@nera-static/plugin-utils/packages'
+import { isInside } from '@nera-static/plugin-utils/urls'
+import { isPlainObject } from '@nera-static/plugin-utils/values'
 import semver from 'semver'
 import yaml from 'yaml'
+import { PAGE_YAML_OPTIONS } from '../pages.js'
 import { ToolError } from '../results.js'
 import { createRunner } from '../runner.js'
 import { failureText } from '../tools/cli.js'
@@ -39,8 +45,6 @@ const LOCKFILES = ['package-lock.json', 'npm-shrinkwrap.json']
 export const NPM_REGISTRY = 'https://registry.npmjs.org/'
 /** The package.json fields that name the site's theme package, in the order they are searched. */
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies']
-/** The frontmatter fence exactly as `@nera-static/validate` (src/frontmatter.js) reads it. */
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/
 /** A Pug `include`/`include:filter`/`extends` line exactly as `@nera-static/validate` (src/pug-refs.js) reads it. */
 const PUG_REFERENCE = /^\s*(?:include(?::[^\s]+)?|extends)\s+(.+?)\s*$/
 
@@ -79,22 +83,6 @@ export async function removeLinks(dir) {
     return removed
 }
 
-/** Whether `target` is `dir` or inside it, both resolved. */
-function isInside(dir, target) {
-    const relative = path.relative(dir, target)
-    return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))
-}
-
-/**
- * The npm package of a `theme:` that names one, the way core resolves it: a
- * bare name is `@nera-static/theme-<name>`, a scoped name is used verbatim.
- * Mirrors core's `packageName` (src/theme.js), which core does not export;
- * core's unscoped `a/b` case is left out because `THEME_PACKAGE` refuses it.
- */
-function themePackageName(spec) {
-    return spec.startsWith('@') ? spec : `@nera-static/theme-${spec}`
-}
-
 /**
  * Refuses a site whose `config/app.yaml` sends the validator outside the
  * checkout: a `folders.<key>` that resolves outside it, a local `theme:` path
@@ -114,7 +102,7 @@ export async function refuseEscapes(dir) {
     } catch {
         return null
     }
-    if (!appConfig || typeof appConfig !== 'object' || Array.isArray(appConfig)) return null
+    if (!isPlainObject(appConfig)) return null
     for (const [key, folder] of Object.entries(computeFolders(appConfig, { cwd: dir }))) {
         if (typeof folder !== 'string' || !isInside(dir, path.resolve(dir, folder))) {
             throw new ToolError(`folders.${key} in config/app.yaml ("${folder}") points outside the repository. The hosted validate reads only files inside the repository; give the folder relative to it, e.g. ./${key}.`)
@@ -126,7 +114,8 @@ export async function refuseEscapes(dir) {
     if (spec.startsWith('.')) {
         if (isInside(dir, path.resolve(dir, spec))) return null
     } else if (THEME_PACKAGE.test(spec)) {
-        return themePackageName(spec)
+        // THEME_PACKAGE has refused an unscoped `a/b`, which themePackage would keep
+        return themePackage(spec)
     }
     throw new ToolError(`theme in config/app.yaml ("${spec}") is neither a theme package (e.g. blog or @nera-static/theme-blog) nor a folder inside the repository (e.g. ./themes/mine).`)
 }
@@ -157,7 +146,7 @@ export async function themeRequest(dir, name) {
     const files = await fs.readdir(dir)
     for (const lockfile of LOCKFILES.filter((file) => files.includes(file))) {
         const entry = (await readJson(dir, lockfile))?.packages?.[`node_modules/${name}`]
-        if (!entry || typeof entry !== 'object') continue
+        if (!isPlainObject(entry)) continue
         if (!String(entry.resolved ?? '').startsWith(NPM_REGISTRY)) {
             throw new ToolError(`The theme ${name} in ${lockfile} comes from "${entry.resolved ?? 'nowhere'}", not from the npm registry. The hosted validate downloads themes from ${NPM_REGISTRY} only; install the theme from npm (npm install ${name}) and commit ${lockfile}.`)
         }
@@ -198,23 +187,6 @@ function pickVersion(packument, request) {
 /** The tool error for a view path that leaves the checkout; it never says whether the target exists. */
 function viewEscape(where, value) {
     return new ToolError(`${where} ("${value}") points outside the repository. The hosted validate reads only files inside the repository; give the path relative to the views folder (a layout) or to the including file (an include).`)
-}
-
-/** Every `.md` file below `dir`, like the validator's walk (a missing folder has none). */
-async function markdownFiles(dir) {
-    let entries
-    try {
-        entries = await fs.readdir(dir, { withFileTypes: true })
-    } catch {
-        return []
-    }
-    const found = []
-    for (const entry of entries) {
-        const full = path.join(dir, entry.name)
-        if (entry.isDirectory()) found.push(...await markdownFiles(full))
-        else if (entry.name.endsWith('.md')) found.push(full)
-    }
-    return found
 }
 
 /**
@@ -268,16 +240,18 @@ export async function refuseViewEscapes(dir) {
         throw new ToolError('The theme in config/app.yaml resolves to a folder outside the repository. The hosted validate reads only the themes the site installs itself; add the theme to the dependencies in package.json.')
     }
     const visited = new Set()
-    for (const page of await markdownFiles(path.resolve(dir, model.folders.pages))) {
-        const fence = (await fs.readFile(page, 'utf8')).match(FRONTMATTER)
+    // The validator's walk and split: dot folders such as pages/.drafts/ are
+    // skipped, and a fence without its closing line makes the rest YAML.
+    for (const page of walkFiles(path.resolve(dir, model.folders.pages), { ext: '.md' })) {
+        const fence = splitFrontmatter(await fs.readFile(page, 'utf8'))
         if (!fence) continue
         let meta
         try {
-            meta = yaml.parse(fence[1])
+            meta = yaml.parse(fence.yamlText, PAGE_YAML_OPTIONS)
         } catch {
             continue // the validator reports it and skips the page
         }
-        if (!meta || typeof meta !== 'object' || !meta.layout) continue
+        if (!isPlainObject(meta) || !meta.layout) continue
         const layout = String(meta.layout)
         if (!model.roots.every((root) => isInside(dir, path.join(root, layout)))) {
             throw viewEscape(`The layout of ${path.relative(dir, page)}`, layout)
