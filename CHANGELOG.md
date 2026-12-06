@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-12-06
+
+### Changed
+
+-   The hosted mode takes two more values from their source instead of local copies: the folders `get_site` and the other hosted tools use are computed by `@nera-static/core`'s `computeFolders` against the repository's tree (no temporary folder on the server any more), and the deploy workflow's path comes from `@nera-static/nera`'s `DEPLOY_WORKFLOW_PATH`. `@nera-static/core` is required at ^4.21.0 and `@nera-static/nera` at ^1.32.0. Tool names, input schemas, result shapes, resources and prompts are unchanged.
+
 ## [1.4.1] - 2026-11-28
 
 ### Fixed

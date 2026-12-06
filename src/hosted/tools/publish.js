@@ -6,7 +6,9 @@
 // unpublished commits, or no draft at all, pushes nothing, so no deploy is
 // started for nothing. The build itself runs in the site's own Actions run;
 // both tools only report it, with the address the site is served at.
+import path from 'node:path'
 import { setTimeout as sleepFor } from 'node:timers/promises'
+import { DEPLOY_WORKFLOW_PATH } from '@nera-static/nera'
 import { z } from 'zod'
 import { ok, ToolError } from '../../results.js'
 import { GitHubError } from '../github.js'
@@ -14,10 +16,10 @@ import { BASE_BRANCH, DRAFT_BRANCH } from '../repo.js'
 import { createSiteAccess, hostedSiteInput, hostedTool } from './read.js'
 
 /**
- * The deploy workflow's file name in `.github/workflows/`: the one `nera
- * publish` commits (`renderDeployWorkflow` of `@nera-static/nera`).
+ * The deploy workflow's file name, as the Actions API takes it: the file `nera
+ * publish` commits to `DEPLOY_WORKFLOW_PATH` (`@nera-static/nera`).
  */
-export const DEPLOY_WORKFLOW = 'deploy.yml'
+export const DEPLOY_WORKFLOW = path.posix.basename(DEPLOY_WORKFLOW_PATH)
 /** How often `publish` looks for the deploy run of its push, which GitHub starts a few seconds later. */
 export const RUN_LOOKUPS = 5
 /** The pause between two lookups. */
@@ -57,7 +59,7 @@ async function lookup(fn) {
 
 /** One sentence on a deploy run, for the result's text. */
 function runText(run) {
-    if (!run) return `No run of .github/workflows/${DEPLOY_WORKFLOW} on ${BASE_BRANCH} was found.`
+    if (!run) return `No run of ${DEPLOY_WORKFLOW_PATH} on ${BASE_BRANCH} was found.`
     const state = run.status === 'completed' ? `finished: ${run.conclusion}` : run.status.replace('_', ' ')
     return `The deploy run is ${state} (${run.url}).`
 }
@@ -116,7 +118,7 @@ export function registerHostedPublishTools(server, { repos, sleep = sleepFor }) 
         description: 'Puts a Nera site\'s unpublished changes live. Every write_page, write_file and delete_page ' +
             `commits to the draft branch ${DRAFT_BRANCH} of the site's GitHub repository; publish merges that draft ` +
             `into ${BASE_BRANCH} in one push and deletes it. The push starts the site's deploy workflow ` +
-            `(.github/workflows/${DEPLOY_WORKFLOW}, GitHub Actions), which builds the site and deploys it to GitHub ` +
+            `(${DEPLOY_WORKFLOW_PATH}, GitHub Actions), which builds the site and deploys it to GitHub ` +
             'Pages or Netlify, once for all changes since the last publish. Call validate first and fix its errors. ' +
             'Returns the merge commit, the deploy run (status and address; it takes a minute or two) and the address ' +
             'the site is served at; call preview later to see whether the run succeeded. Without unpublished changes ' +
@@ -148,7 +150,7 @@ export function registerHostedPublishTools(server, { repos, sleep = sleepFor }) 
         const runSentence = run
             ? runText(run)
             : 'GitHub has not started the deploy run yet; call preview in a minute to see it. If none appears, the ' +
-                `repository has no .github/workflows/${DEPLOY_WORKFLOW} — \`nera publish\` sets it up once.`
+                `repository has no ${DEPLOY_WORKFLOW_PATH} — \`nera publish\` sets it up once.`
         return ok(
             {
                 site: target.site,
@@ -167,7 +169,7 @@ export function registerHostedPublishTools(server, { repos, sleep = sleepFor }) 
         title: 'Show the live site',
         description: 'Shows where a Nera site in a GitHub repository is live and how its last deploy went: the ' +
             'address it is served at (GitHub Pages, else `origin` in config/app.yaml), the latest run of its ' +
-            `deploy workflow (.github/workflows/${DEPLOY_WORKFLOW}: status, conclusion, address) and how many ` +
+            `deploy workflow (${DEPLOY_WORKFLOW_PATH}: status, conclusion, address) and how many ` +
             `changes wait unpublished on the draft branch ${DRAFT_BRANCH}. Call it after publish to see whether the ` +
             'deploy succeeded; unpublished changes are not visible at the address until publish.',
         inputSchema: { site: hostedSiteInput },

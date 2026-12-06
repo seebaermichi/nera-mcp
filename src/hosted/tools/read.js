@@ -9,8 +9,6 @@
 // (`createSiteAccess`) and the error wrapper (`hostedTool`) are shared with
 // the write, validate and publish tools (./write.js, ./validate.js,
 // ./publish.js).
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { computeFolders, defaultSettings } from '@nera-static/core'
 import { isPlainObject } from '@nera-static/plugin-utils/values'
@@ -55,27 +53,18 @@ export function repoFolder(folder, key) {
 }
 
 /**
- * The folders the build uses, as core's `computeFolders` computes them. It
- * probes the site folder for `theme/` and `views/`; the hosted server has no
- * checkout, so the probe runs against an empty temporary folder that holds
- * just those two names when the repository's tree has them.
+ * The folders the build uses, as core's `computeFolders` computes them. Core
+ * asks whether `theme/` and `views/` exist; the hosted server has no checkout,
+ * so the answer comes from the repository's tree, where a symbolic link of
+ * that name does not count.
  *
  * @param {object} appConfig the parsed `config/app.yaml`
  * @param {Array<{path: string, mode: string}>} entries the repository's tree
  * @returns {Record<string, string>}
  */
 export function treeFolders(appConfig, entries) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nera-mcp-folders-'))
-    try {
-        for (const name of ['theme', 'views']) {
-            if (entries.some((entry) => entry.path === name && entry.mode !== SYMLINK_MODE)) {
-                fs.mkdirSync(path.join(dir, name))
-            }
-        }
-        return computeFolders(appConfig, { cwd: dir })
-    } finally {
-        fs.rmSync(dir, { recursive: true, force: true })
-    }
+    const exists = (name) => entries.some((entry) => entry.path === name && entry.mode !== SYMLINK_MODE)
+    return computeFolders(appConfig, { exists })
 }
 
 /**
