@@ -75,6 +75,9 @@
         },
         "external-editor": {
             "tmp": "^0.2.6"
+        },
+        "@anthropic-ai/mcpb": {
+            "zod": "$zod"
         }
     },
     "mcpName": "io.github.seebaermichi/nera-mcp",
