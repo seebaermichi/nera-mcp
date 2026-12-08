@@ -63,7 +63,8 @@ describe('createRunner', () => {
             'setInterval(() => {}, 1000)',
         ].join(';')
         const started = Date.now()
-        const run = await createRunner({ timeout: 300, grace: 200 })('node', ['-e', script], { cwd: env.site })
+        // 2 s: time for the child to start and print its pid even on a busy machine.
+        const run = await createRunner({ timeout: 2000, grace: 200 })('node', ['-e', script], { cwd: env.site })
 
         expect(Date.now() - started).toBeLessThan(5000)
         expect(run).toMatchObject({ code: null, timedOut: true })

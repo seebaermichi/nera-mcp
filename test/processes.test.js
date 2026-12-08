@@ -303,7 +303,10 @@ describe('closing the server', () => {
     it('stops the preview and the publish, and what they started, even when it ignores SIGTERM', async () => {
         await configure({ dev: 'serve', publish: 'slow', grandchild: true })
         await mcp.call('preview', { site: 'site' })
-        const grandchild = Number(await fs.readFile(path.join(env.site, 'grandchild.pid'), 'utf8'))
+        // Under load the fake may start after preview has returned: wait for its pid.
+        const pidFile = path.join(env.site, 'grandchild.pid')
+        expect(await waitUntil(() => fs.access(pidFile).then(() => true, () => false))).toBe(true)
+        const grandchild = Number(await fs.readFile(pidFile, 'utf8'))
         await mcp.call('publish', { site: 'site' })
         const preview = processes.get(`preview:${env.site}`)
         const publish = processes.get(`publish:${env.site}`)
