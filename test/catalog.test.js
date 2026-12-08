@@ -40,6 +40,7 @@ const REGISTRY = {
     ],
     'nera-starter': [
         hit('@nera-static/starter-blog', 'A ready-to-edit blog'),
+        hit('@nera-static/starter-business', 'A small business site in several looks'),
         hit('@acme/nera-starter-shop', 'A shop'),
         hit('nera-starter-docs', 'Documentation site'),
         hit('cool-site', 'Not readable as a starter name'),
@@ -114,9 +115,25 @@ describe('list_starters', () => {
     it('keeps only third-party starters create_site reads back as the same package', async () => {
         const result = await mcp.call('list_starters')
         expect(result.structuredContent.starters.map((s) => s.name)).toEqual([
-            'blank', 'blog', '@acme/nera-starter-shop', 'nera-starter-docs',
+            'blank', 'blog', 'business', '@acme/nera-starter-shop', 'nera-starter-docs',
         ])
         expect(textOf(result)).toMatch(/create_site/)
+    })
+
+    it('passes the looks of an official starter through as `variants` and points to create_site\'s `variant`', async () => {
+        const result = await mcp.call('list_starters')
+        const byName = Object.fromEntries(result.structuredContent.starters.map((s) => [s.name, s]))
+        expect(byName.business.variants).toEqual(expect.arrayContaining([{ id: 'werkbank', label: 'Werkbank' }]))
+        for (const variant of byName.business.variants) expect(Object.keys(variant).sort()).toEqual(['id', 'label'])
+        expect(byName.blank).not.toHaveProperty('variants')
+        expect(byName['@acme/nera-starter-shop']).not.toHaveProperty('variants')
+        expect(textOf(result)).toMatch(/`variants`[\s\S]*`variant`/)
+        const { tools } = await mcp.client.listTools()
+        expect(tools.find((t) => t.name === 'list_starters').description).toMatch(/`variants`[\s\S]*`variant`/)
+        const createSite = tools.find((t) => t.name === 'create_site')
+        expect(createSite.description).toMatch(/`variant`/)
+        expect(createSite.inputSchema.properties.variant.type).toBe('string')
+        expect(createSite.inputSchema.required).not.toContain('variant')
     })
 })
 

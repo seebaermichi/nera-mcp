@@ -185,6 +185,63 @@ describe('create_site', () => {
         }
     })
 
+    it('hands `variant` to createSite as given and never a `chooseVariant`, so the call never prompts', async () => {
+        const received = []
+        await mcp.close()
+        mcp = await connect(env.root, {
+            runner: fakeRunner,
+            createSite: async (name, options) => {
+                received.push(options)
+                const dir = path.join(options.cwd, name)
+                writeFiles(dir, siteFiles())
+                return { dir, firstSteps: null }
+            },
+        })
+        expect((await mcp.call('create_site', { name: 'looked', starter: 'business', variant: 'werkbank' })).isError).toBeUndefined()
+        expect((await mcp.call('create_site', { name: 'plain', starter: 'business' })).isError).toBeUndefined()
+        expect(received[0]).toMatchObject({ starter: 'business', variant: 'werkbank' })
+        expect(received[1]).toHaveProperty('variant', undefined)
+        for (const options of received) expect(options).not.toHaveProperty('chooseVariant')
+    })
+
+    describe('a starter with variants', () => {
+        const LOOKS = {
+            'package.json': JSON.stringify({
+                name: 'starter-looks',
+                nera: { starter: { label: 'Looks', variants: [{ id: 'warm', label: 'Warm' }, { id: 'cool', label: 'Cool' }], default: 'warm' } },
+                dependencies: { '@nera-static/nera': '^1.0.0' },
+            }),
+            'pages/about.md': '---\nlayout: pages/default.pug\ntitle: About\n---\n# About\n',
+            'variants/warm/pages/index.md': '---\nlayout: pages/default.pug\ntitle: Warm\n---\n# Warm\n',
+            'variants/cool/pages/index.md': '---\nlayout: pages/default.pug\ntitle: Cool\n---\n# Cool\n',
+        }
+        const index = (site) => fs.readFile(path.join(env.root, site, 'pages/index.md'), 'utf8')
+
+        beforeEach(() => writeFiles(path.join(env.root, 'starters', 'looks'), LOOKS))
+
+        it('lays the chosen variant over the shared files', async () => {
+            const result = await mcp.call('create_site', { name: 'cool', starter: './starters/looks', variant: 'cool' })
+            expect(result.isError).toBeUndefined()
+            expect(await index('cool')).toMatch(/# Cool/)
+            expect(await exists(path.join(env.root, 'cool', 'pages/about.md'))).toBe(true)
+            expect(result.structuredContent.log).toMatch(/Applied the "Looks" starter, look "Cool"/)
+        })
+
+        it('takes the starter\'s default without `variant`', async () => {
+            const result = await mcp.call('create_site', { name: 'default', starter: './starters/looks' })
+            expect(result.isError).toBeUndefined()
+            expect(await index('default')).toMatch(/# Warm/)
+        })
+
+        it('reports the CLI\'s refusal of an unknown variant with the declared ids and writes nothing', async () => {
+            const result = await mcp.call('create_site', { name: 'hot', starter: './starters/looks', variant: 'hot' })
+            expect(result.isError).toBe(true)
+            expect(textOf(result)).toMatch(/^Creating the site failed: The starter "Looks" has no variant "hot"\./)
+            expect(textOf(result)).toMatch(/Choose one of: warm, cool\./)
+            expect(await exists(path.join(env.root, 'hot'))).toBe(false)
+        })
+    })
+
     it('creates the site in the root itself for `.`, which must be empty', async () => {
         const empty = tempDir('nera-mcp-empty-')
         const inRoot = await connect(empty, { runner: fakeRunner, createSite: offlineCreateSite })
@@ -265,6 +322,8 @@ describe('create_site', () => {
         [{ lang: 'xx_' }, /^Creating the site failed: Invalid language "xx_"/],
         [{ starter: 'blog', theme: 'blog' }, /^Creating the site failed: A starter brings its own theme/],
         [{ starter: './starters/none' }, /^Creating the site failed: Starter folder "\.\/starters\/none" not found/],
+        [{ variant: 'warm' }, /^Creating the site failed: --variant needs --starter/],
+        [{ starter: './starters/mine', variant: 'Not An Id' }, /^Creating the site failed: Invalid variant "Not An Id"/],
     ])('reports the CLI\'s refusal of %o and writes nothing', async (options, message) => {
         const result = await mcp.call('create_site', { name: 'new', ...options })
         expect(result.isError).toBe(true)

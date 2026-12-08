@@ -93,15 +93,16 @@ function addPluginPackage(spec) {
 export function registerCliTools(server, ctx) {
     server.registerTool('create_site', {
         title: 'Create a Nera site',
-        description: 'Creates a new Nera static site in a new folder of the root folder (like `nera new`), installs its packages and returns the folder to pass as `site` to every other tool. Pick a starter from list_starters (`blank`, `blog`, `business`, `portfolio`) to begin with sample pages and a theme, or a theme from list_themes; with neither you get a minimal site. This can take a minute (npm install). A starter\'s suggested first steps come back as `firstSteps`. Afterwards call get_site, then edit pages with write_page.',
+        description: 'Creates a new Nera static site in a new folder of the root folder (like `nera new`), installs its packages and returns the folder to pass as `site` to every other tool. Pick a starter from list_starters (`blank`, `blog`, `business`, `portfolio`) to begin with sample pages and a theme (for a starter with `variants`, also the user\'s choice of look as `variant`), or a theme from list_themes; with neither you get a minimal site. This can take a minute (npm install). A starter\'s suggested first steps come back as `firstSteps`. Afterwards call get_site, then edit pages with write_page.',
         inputSchema: {
             name: z.string().describe('The new folder, created directly in the root: letters, digits, `.`, `-`, `_` (e.g. `my-bakery`). `.` creates the site in the root itself, which must then be empty.'),
             starter: z.string().optional().describe('A starter kit from list_starters, e.g. `blog` or `@nera-static/starter-business`. Leave out for a minimal site.'),
+            variant: z.string().optional().describe('One look of the starter, for a starter whose list_starters entry has `variants`: ask the user which look they want and pass its `id` (e.g. `werkbank`). Needs `starter`; left out, the starter\'s default look is used.'),
             theme: z.string().optional().describe('A theme from list_themes, e.g. `blog` or `@nera-static/theme-business`, when no starter is given (a starter brings its own theme).'),
             title: z.string().optional().describe('The site\'s name as visitors see it (written to config/app.yaml).'),
             lang: z.string().optional().describe('The site\'s language code, e.g. `en` or `de`.'),
         },
-    }, tool(async ({ name, starter, theme, title, lang }, { signal }) => {
+    }, tool(async ({ name, starter, variant, theme, title, lang }, { signal }) => {
         const inRoot = name === '.' || name === './'
         if (!inRoot && !SITE_FOLDER.test(name)) {
             throw new ToolError(`Invalid site folder "${name}". Use one folder name made of letters, digits, \`.\`, ` +
@@ -123,13 +124,15 @@ export function registerCliTools(server, ctx) {
         // output goes to stderr (createSite's default): stdout belongs to the
         // protocol. `env` is a child's (the shim first under the bundled
         // runtime) and reaches createSite's own children; the call's signal
-        // stops them.
+        // stops them. `variant` is passed as given, never `chooseVariant`:
+        // a tool never prompts, and without `variant` createSite takes the
+        // starter's default; every variant rule is createSite's.
         const site = relativeTo(ctx.root, target)
         const lines = []
         let created
         try {
             created = await ctx.createSite(inRoot ? '.' : name, {
-                cwd: ctx.root, starter: spec, theme, name: title, lang,
+                cwd: ctx.root, starter: spec, variant, theme, name: title, lang,
                 install: true, signal, env: childEnv(), log: (line) => lines.push(line),
             })
         } catch (error) {
