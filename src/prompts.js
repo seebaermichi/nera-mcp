@@ -37,8 +37,11 @@ ${ABOUT_NERA}
 Steps:
 1. Call list_sites. If a site for this business already exists, ask me whether to work on it \
 instead of creating a new one.
-2. Call list_starters and pick the \`business\` starter (or \`portfolio\` if the business shows its work in pictures).
-3. Call create_site with that starter, a short lowercase folder name${folder ? ` (\`${folder}\`)` : ''}, the business name as \`title\` and the site language as \`lang\`.
+2. Call list_starters and pick the \`business\` starter (or \`portfolio\` if the business shows its work in pictures). \
+If that entry lists \`variants\`, show me their labels and ask which look fits my business; use only the looks \
+it lists.
+3. Call create_site with that starter, the chosen look's \`id\` as \`variant\` (if you asked for one), a short \
+lowercase folder name${folder ? ` (\`${folder}\`)` : ''}, the business name as \`title\` and the site language as \`lang\`.
 4. Call get_site, then read_page on each sample page and rewrite it with write_page for my business, keeping each \
 page's \`layout\` in its frontmatter. Ask me for facts you do not know (address, opening hours, services, prices) \
 instead of inventing them; leave a clear placeholder where I must fill something in.

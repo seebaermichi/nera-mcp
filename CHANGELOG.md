@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-08
+
+### Added
+
+-   `create_site` takes an optional `variant`: one look of a starter that comes in several (e.g. `business`), passed as given to `@nera-static/nera`'s `createSite`. Left out, the site gets the starter's default look; the server never prompts for one. An unknown look, a `variant` without `starter` or a starter without looks is reported as a `Creating the site failed: …` error.
+-   `list_starters` (and the `nera://catalog/starters` resource, local and hosted) carries `variants: [{ id, label }]` on the entries of starters that come in several looks. The `new_business_website` prompt tells the assistant to show these looks, ask the user which one fits and pass its `id` as `variant`.
+
+### Changed
+
+-   `@nera-static/nera` is required at ^1.34.0, the release whose `createSite` takes `variant` and whose starter catalog lists `variants`.
+
 ## [1.4.2] - 2026-12-06
 
 ### Changed

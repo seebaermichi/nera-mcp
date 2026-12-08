@@ -180,6 +180,8 @@ describe('prompts', () => {
         expect(messages[0].role).toBe('user')
         expect(messages[0].content.text).toContain('The business: a bakery in Hamburg')
         expect(messages[0].content.text).toContain('`my-bakery`')
+        expect(messages[0].content.text).toContain('lists `variants`')
+        expect(messages[0].content.text).toContain('`id` as `variant`')
         const page = await mcp.client.getPrompt({ name: 'add_page', arguments: { site: 'site' } })
         expect(page.messages[0].content.text).toContain('get_site with site `site`')
     })

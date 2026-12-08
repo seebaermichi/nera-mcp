@@ -100,8 +100,8 @@ A **site** is a folder under the root (or the root itself) whose `package.json` 
 
 | Tool | Does |
 | --- | --- |
-| `list_starters`, `list_themes`, `list_plugins` | The starter kits, themes and plugins on npm, official ones first; offline, `list_starters` falls back to the official starters |
-| `create_site` | Creates a site as `nera new` does (`name`, optional `starter`, `theme`, `title`, `lang`) and installs its packages; returns the starter's first steps as `firstSteps` |
+| `list_starters`, `list_themes`, `list_plugins` | The starter kits, themes and plugins on npm, official ones first; a starter that comes in several looks lists them as `variants` (`[{ id, label }]`); offline, `list_starters` falls back to the official starters |
+| `create_site` | Creates a site as `nera new` does (`name`, optional `starter`, `variant`, `theme`, `title`, `lang`; `variant` is the `id` of one of the starter's `variants`, left out it gets the starter's default look) and installs its packages; returns the starter's first steps as `firstSteps` |
 | `list_sites` | The Nera sites under the root |
 | `get_site` | A site's configuration, pages, plugins and theme |
 | `read_page`, `write_page`, `delete_page` | A Markdown page with its frontmatter; `write_page` refuses frontmatter without `layout` |
