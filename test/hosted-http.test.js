@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createHostedApp, GITHUB_CALLBACK_PATH, MCP_PATH } from '../src/hosted/app.js'
+import { createHostedApp, GITHUB_CALLBACK_PATH, HEALTH_PATH, MCP_PATH } from '../src/hosted/app.js'
 import { CONSENT_COOKIE, CONSENT_PATH } from '../src/hosted/consent.js'
 import { createGitHubClient } from '../src/hosted/github.js'
 import { createRepoClient } from '../src/hosted/repo.js'
@@ -13,6 +13,9 @@ import { SITE_PACKAGE } from './helpers.js'
 
 const KEY = Buffer.alloc(32, 7).toString('base64')
 const CLIENT_REDIRECT = 'https://claude.ai/api/mcp/auth_callback'
+// requests per user and minute on /mcp: small, so the limit is reached in a
+// few requests, and above what any other test sends with one token
+const MCP_LIMIT = 5
 
 /** A PKCE verifier and its S256 challenge. */
 function pkce() {
@@ -55,6 +58,7 @@ beforeEach(async () => {
         createRepo: (token) => createRepoClient({ token, fetch: repos.fetch, apiUrl: API }),
         now,
         log: (line) => logs.push(line),
+        mcpRateLimit: { limit: MCP_LIMIT, windowMs: 60_000 },
     })
     server.on('request', app)
 })
@@ -414,6 +418,82 @@ describe('/mcp', () => {
         })
         expect(response.status).toBe(400)
         expect((await response.json()).error.code).toBe(-32700)
+    })
+})
+
+describe('rate limit on /mcp', () => {
+    /** Sends `count` initialize requests with `token` and returns their statuses. */
+    async function statuses(token, count) {
+        const results = []
+        for (let i = 0; i < count; i++) {
+            results.push((await initialize({ Authorization: `Bearer ${token}` })).status)
+        }
+        return results
+    }
+
+    /** A token for `/mcp` of the signed-in user `userId`. */
+    function tokenFor(clientId, userId) {
+        return store.issueTokens({ clientId, userId, resource: url(MCP_PATH) }).accessToken
+    }
+
+    it('answers a JSON-RPC 429 past the limit, with Retry-After; another user is unaffected', async () => {
+        const { client, access_token: token } = await tokens()
+        expect(await statuses(token, MCP_LIMIT)).toEqual(Array(MCP_LIMIT).fill(200))
+        const limited = await initialize({ Authorization: `Bearer ${token}` })
+        expect(limited.status).toBe(429)
+        expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
+        expect(await limited.json()).toEqual({
+            jsonrpc: '2.0',
+            error: { code: -32000, message: expect.stringMatching(/^Too many requests for this account/) },
+            id: null,
+        })
+        expect(await statuses(tokenFor(client.client_id, 'another-user'), MCP_LIMIT)).toEqual(Array(MCP_LIMIT).fill(200))
+    })
+
+    it('counts per user, not per token: two tokens of one user share the budget', async () => {
+        const client = await register()
+        const first = tokenFor(client.client_id, '4242')
+        const second = tokenFor(client.client_id, '4242')
+        expect(await statuses(first, MCP_LIMIT - 1)).toEqual(Array(MCP_LIMIT - 1).fill(200))
+        expect(await statuses(second, 2)).toEqual([200, 429])
+        expect(await statuses(first, 1)).toEqual([429])
+    })
+
+    it('runs after the guard: a request without a valid token gets 401, never 429, and takes no slot', async () => {
+        const { access_token: token } = await tokens()
+        for (let i = 0; i < MCP_LIMIT + 1; i++) {
+            expect((await initialize({ Authorization: 'Bearer not-a-token' })).status).toBe(401)
+            expect((await initialize()).status).toBe(401)
+        }
+        expect(await statuses(token, MCP_LIMIT)).toEqual(Array(MCP_LIMIT).fill(200))
+        expect(await statuses(token, 1)).toEqual([429])
+        expect((await initialize({ Authorization: 'Bearer not-a-token' })).status).toBe(401)
+    })
+})
+
+describe(HEALTH_PATH, () => {
+    it('answers 200 ok without authentication while the store can be read', async () => {
+        const response = await fetch(url(HEALTH_PATH))
+        expect(response.status).toBe(200)
+        expect(response.headers.get('cache-control')).toBe('no-store')
+        expect(await response.text()).toBe('ok')
+    })
+
+    it('answers 503 and logs the cause when the store fails', async () => {
+        store.ping = () => {
+            throw new Error('database is locked')
+        }
+        const response = await fetch(url(HEALTH_PATH))
+        expect(response.status).toBe(503)
+        expect(await response.text()).toBe('unavailable')
+        expect(logs).toEqual([`GET ${HEALTH_PATH} failed: database is locked`])
+    })
+
+    it('reads the real database: the store\'s ping throws once it is closed', () => {
+        const closed = createStore({ file: ':memory:', key: KEY })
+        expect(() => closed.ping()).not.toThrow()
+        closed.close()
+        expect(() => closed.ping()).toThrow()
     })
 })
 

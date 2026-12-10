@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-10
+
+### Added
+
+-   Hosted mode: `/mcp` is rate-limited per signed-in user, 120 requests a minute shared by all of that user's tokens. A request past the limit is answered with HTTP 429, a `Retry-After` header and a JSON-RPC error (code `-32000`); other users are unaffected. The limiter runs after the bearer check, so a request without a valid token still gets the 401 and takes no one's budget. `/authorize`, `/token`, `/register` and `/revoke` keep the MCP SDK's limits per address (behind a proxy, set `--trust-proxy`).
+-   Hosted mode: `GET /up` for uptime monitoring. It needs no token and answers `200 ok` while the token database can be read, `503 unavailable` (and a line on stderr) when it cannot.
+
+### Changed
+
+-   `express-rate-limit` is a direct dependency (^8.7.6), the major the MCP SDK already brought in.
+
 ## [1.5.0] - 2026-12-08
 
 ### Added

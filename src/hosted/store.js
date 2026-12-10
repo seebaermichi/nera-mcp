@@ -143,6 +143,7 @@ export function createStore({ file, key, now = Date.now, log = () => {} }) {
             VALUES (?, ?, ?, ?, ?, ?, ?)`),
         getGithubUser: db.prepare('SELECT * FROM github_users WHERE user_id = ?'),
         purge: ['pending', 'codes', 'tokens', 'tombstones'].map((table) => db.prepare(`DELETE FROM ${table} WHERE expires_at <= ?`)),
+        ping: db.prepare('SELECT 1 FROM clients LIMIT 1'),
     }
 
     const live = (row) => (row && row.expires_at > seconds() ? row : null)
@@ -478,6 +479,14 @@ export function createStore({ file, key, now = Date.now, log = () => {} }) {
         purgeExpired() {
             const at = seconds()
             return statements.purge.reduce((count, statement) => count + Number(statement.run(at).changes), 0)
+        },
+
+        /**
+         * Reads from a table of the schema (at most one row), for the health route.
+         * Throws when the database cannot be read (closed, locked, corrupt).
+         */
+        ping() {
+            statements.ping.get()
         },
 
         close() {

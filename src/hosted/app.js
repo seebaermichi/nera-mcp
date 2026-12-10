@@ -6,7 +6,9 @@
 //   /register /authorize /token /revoke         the SDK's `mcpAuthRouter`
 //   POST /oauth/consent                         our consent page's form
 //   GET  /oauth/github/callback                 GitHub's redirect back to us
-//   /mcp                                        Streamable HTTP, bearer-guarded
+//   /mcp                                        Streamable HTTP, bearer-guarded,
+//                                               rate-limited per signed-in user
+//   GET  /up                                    health check for uptime monitoring
 //
 // The issuer is configured, never taken from the request: behind a TLS proxy
 // the request says `http://127.0.0.1:…`, while every URL we publish must be the
@@ -14,6 +16,7 @@
 // and transport, bound to the caller's token through `req.auth`, whose
 // `extra.userId` picks the GitHub sign-in the site tools act as.
 import express from 'express'
+import { rateLimit } from 'express-rate-limit'
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js'
 import { getOAuthProtectedResourceMetadataUrl, mcpAuthRouter } from '@modelcontextprotocol/sdk/server/auth/router.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
@@ -26,6 +29,16 @@ export const MCP_PATH = '/mcp'
 
 /** GitHub's redirect back to us; the GitHub App's callback URL is `<issuer>` + this. */
 export const GITHUB_CALLBACK_PATH = '/oauth/github/callback'
+
+/** The health route for uptime monitoring: 200 `ok`, or 503 when the store fails. */
+export const HEALTH_PATH = '/up'
+
+/**
+ * How many requests one signed-in user may send to `/mcp` per window. The
+ * SDK's auth router limits `/authorize`, `/token`, `/register` and `/revoke`
+ * per address on its own.
+ */
+export const MCP_RATE_LIMIT = Object.freeze({ limit: 120, windowMs: 60_000 })
 
 /** The largest JSON-RPC request body `/mcp` accepts. */
 const MCP_BODY_LIMIT = '1mb'
@@ -64,10 +77,12 @@ function issuerUrl(issuer) {
  * @param {() => number} [options.now] the clock in milliseconds
  * @param {(message: string) => void} [options.log] where failures are reported (never with a token in them)
  * @param {boolean|number|string} [options.trustProxy] Express's `trust proxy`, so the rate limits see the client's address behind a proxy
+ * @param {{limit: number, windowMs: number}} [options.mcpRateLimit] requests per signed-in user and window on `/mcp`; tests pass a small one
  * @returns {{ app: import('express').Express, provider: ReturnType<typeof createProvider> }}
  */
 export function createHostedApp({
     issuer, store, github, fetch = globalThis.fetch, createRepo, now, log = () => {}, trustProxy = false,
+    mcpRateLimit = MCP_RATE_LIMIT,
 }) {
     const base = issuerUrl(issuer)
     const resource = new URL(MCP_PATH, base)
@@ -77,16 +92,39 @@ export function createHostedApp({
     app.disable('x-powered-by')
     app.set('trust proxy', trustProxy)
 
+    // No authentication and no content: an uptime check only learns whether
+    // the server answers and its database can be read.
+    app.get(HEALTH_PATH, (req, res) => {
+        res.set('Cache-Control', 'no-store').type('text/plain')
+        try {
+            store.ping()
+        } catch (error) {
+            log(`GET ${HEALTH_PATH} failed: ${error.message}`)
+            res.status(503).send('unavailable')
+            return
+        }
+        res.send('ok')
+    })
+
     app.use(mcpAuthRouter({ provider, issuerUrl: base, resourceServerUrl: resource, resourceName: 'Nera' }))
     app.post(CONSENT_PATH, express.urlencoded({ extended: false }), (req, res) => provider.handleConsent(req, res))
     app.get(GITHUB_CALLBACK_PATH, (req, res) => provider.handleGitHubCallback(req, res))
 
     // Every method on /mcp passes the guard first; a token is accepted only
-    // when it was issued for exactly this resource.
+    // when it was issued for exactly this resource. The limiter runs after it,
+    // keyed on the signed-in user: a request without a valid token gets the
+    // guard's 401 and never takes a slot of anyone's budget, and one user's
+    // clients (several tokens) share one budget.
     app.use(MCP_PATH, requireBearerAuth({
         verifier: provider,
         resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resource),
         expectedResource: resource,
+    }), rateLimit({
+        ...mcpRateLimit,
+        keyGenerator: (req) => req.auth.extra.userId,
+        standardHeaders: 'draft-7',
+        legacyHeaders: false,
+        handler: (req, res) => jsonRpcError(res, 429, -32000, 'Too many requests for this account: wait for the time in the Retry-After header, then try again.'),
     }))
     app.post(MCP_PATH, express.json({ limit: MCP_BODY_LIMIT }), async (req, res) => {
         const server = createHostedServer({
