@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-10
+
+### Added
+
+-   Hosted mode: the Nera mark is served without a token at `/favicon.ico`, `/favicon.svg` (both the ones of nera.js.org) and `/icon.png` (512×512, the plugin icon), cached for a week. Before, every icon path was a 404, so a client such as claude.ai showed some other logo for the connector.
+-   Hosted mode: the MCP handshake names the mark in `serverInfo.icons`, as absolute URLs on the issuer: `<issuer>/favicon.svg` (`image/svg+xml`, `any`) and `<issuer>/icon.png` (`image/png`, `512x512`). `createHostedServer()` takes the optional `issuer` for it; without one, and in the stdio mode, the handshake names no icons.
+-   Hosted mode: the consent page links `/favicon.svg` and `/favicon.ico` as its tab icon; its Content-Security-Policy gains `img-src 'self'` for them and nothing else.
+-   README: the hosted path table lists the three icon routes.
+
 ## [1.7.0] - 2026-12-10
 
 ### Added

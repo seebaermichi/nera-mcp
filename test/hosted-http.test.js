@@ -7,8 +7,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createHostedApp, GITHUB_CALLBACK_PATH, HEALTH_PATH, ICON_ROUTES, MCP_PATH } from '../src/hosted/app.js'
 import { CONSENT_COOKIE, CONSENT_PATH } from '../src/hosted/consent.js'
 import { createGitHubClient } from '../src/hosted/github.js'
+import { SERVER_ICONS } from '../src/hosted/mcp.js'
 import { createRepoClient } from '../src/hosted/repo.js'
 import { createStore, TTL } from '../src/hosted/store.js'
+import { SERVER_INFO } from '../src/server-info.js'
 import { API, fakeGitHub, fakeGitHubFetch, GITHUB_WEB } from './helpers/fake-github.js'
 import { SITE_PACKAGE } from './helpers.js'
 
@@ -379,9 +381,27 @@ describe('legal links on the consent page', () => {
         const styles = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)]
         expect(styles).toHaveLength(1)
         const hash = createHash('sha256').update(styles[0][1]).digest('base64')
-        expect(csp).toContain(`style-src 'sha256-${hash}'`)
-        expect(csp).toContain('default-src \'none\'')
+        expect(csp).toBe([
+            'default-src \'none\'',
+            `style-src 'sha256-${hash}'`,
+            'img-src \'self\'',
+            'frame-ancestors \'none\'',
+            'base-uri \'none\'',
+        ].join('; '))
         expect(html).not.toMatch(/ style="/)
+    })
+
+    it('links the Nera mark from its own origin as the tab icon', async () => {
+        const { html } = await consentPageWith(LEGAL)
+        const head = /<head>([\s\S]*?)<\/head>/.exec(html)[1]
+        const icons = [...head.matchAll(/<link rel="icon" href="([^"]*)"[^>]*>/g)].map((match) => match[1])
+        expect(icons).toEqual(['/favicon.svg', '/favicon.ico'])
+        expect(head).toContain('<link rel="icon" href="/favicon.svg" type="image/svg+xml">')
+        expect(head).toContain('<link rel="icon" href="/favicon.ico" sizes="32x32">')
+        // every linked icon is one the app serves, so `img-src 'self'` covers it
+        for (const href of icons) {
+            expect((await fetch(url(href))).status).toBe(200)
+        }
     })
 })
 
@@ -442,6 +462,20 @@ describe('/mcp', () => {
         const client = await connectClient(token)
         const { tools } = await client.listTools()
         expect(tools.map((tool) => tool.name).sort()).toEqual(['delete_page', 'get_site', 'list_plugins', 'list_sites', 'list_starters', 'list_themes', 'preview', 'publish', 'read_file', 'read_page', 'validate', 'write_file', 'write_page'])
+        await client.close()
+    })
+
+    it('names the Nera mark in the handshake, as absolute URLs on the issuer', async () => {
+        const { access_token: token } = await tokens()
+        const client = await connectClient(token)
+        expect(client.getServerVersion()).toEqual({
+            ...SERVER_INFO,
+            icons: [
+                { src: `${issuer}/favicon.svg`, mimeType: 'image/svg+xml', sizes: ['any'] },
+                { src: `${issuer}/icon.png`, mimeType: 'image/png', sizes: ['512x512'] },
+            ],
+        })
+        expect(SERVER_INFO).not.toHaveProperty('icons')
         await client.close()
     })
 
@@ -616,6 +650,12 @@ describe('icons', () => {
             ['/favicon.svg', 'image/svg+xml'],
             ['/icon.png', 'image/png'],
         ])
+    })
+
+    it('serves every icon the handshake names, with the type it names', () => {
+        for (const { path, mimeType } of SERVER_ICONS) {
+            expect(ICON_ROUTES.find((route) => route.path === path)?.type, path).toBe(mimeType)
+        }
     })
 
     it('ships every icon file in the package', () => {

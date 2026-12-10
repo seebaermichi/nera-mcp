@@ -100,6 +100,7 @@ describe('bin/nera-mcp.js over stdio', () => {
 
         expect(await bin.exited).toBe(0)
         expect(init.result.serverInfo).toEqual({ name: pkg.name, version: pkg.version })
+        expect(init.result.serverInfo).not.toHaveProperty('icons')
         expect(list.result.tools.map((t) => t.name).sort()).toEqual(TOOLS)
         expect(jsonRpcLines(bin.out.stdout).map((m) => m.id)).toEqual([1, 2])
         expect(bin.out.stderr).toContain(`nera-mcp ${pkg.version}: serving Nera sites under ${tmp.root}`)

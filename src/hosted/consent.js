@@ -45,10 +45,14 @@ footer a { color: inherit; }
 }
 `
 
-/** The page allows its own inline style block and nothing else; no framing. */
+/**
+ * The page allows its own inline style block and its icon (served by the app
+ * from its own origin, see `ICON_ROUTES`) and nothing else; no framing.
+ */
 const CONTENT_SECURITY_POLICY = [
     'default-src \'none\'',
     `style-src 'sha256-${createHash('sha256').update(STYLE).digest('base64')}'`,
+    'img-src \'self\'',
     'frame-ancestors \'none\'',
     'base-uri \'none\'',
     // No `form-action`: browsers apply it to the redirect that follows the
@@ -135,6 +139,8 @@ export function renderConsentPage({
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Connect to Nera</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
 <style>${STYLE}</style>
 </head>
 <body>

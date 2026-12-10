@@ -58,6 +58,8 @@ describe('registration', () => {
         await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
         const { tools } = await client.listTools()
         expect(tools.map((tool) => tool.name).sort()).toEqual(['list_plugins', 'list_starters', 'list_themes'])
+        // no issuer, so no icons in the handshake
+        expect(client.getServerVersion()).not.toHaveProperty('icons')
         await client.close()
     })
 })

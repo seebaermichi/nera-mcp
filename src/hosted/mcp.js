@@ -17,6 +17,34 @@ import { registerHostedValidateTool } from './tools/validate.js'
 import { registerHostedWriteTools } from './tools/write.js'
 
 /**
+ * The Nera mark the hosted handshake names in `serverInfo.icons`, as paths on
+ * the issuer (the app serves them, see `ICON_ROUTES` in app.js). The PNG is the
+ * type every icon-showing client must support, the SVG one it should.
+ */
+export const SERVER_ICONS = Object.freeze([
+    Object.freeze({ path: '/favicon.svg', mimeType: 'image/svg+xml', sizes: Object.freeze(['any']) }),
+    Object.freeze({ path: '/icon.png', mimeType: 'image/png', sizes: Object.freeze(['512x512']) }),
+])
+
+/**
+ * The handshake's `serverInfo`: `SERVER_INFO`, plus the icons as absolute URLs
+ * on `issuer` when there is one. A copy, so the frozen `SERVER_INFO` the stdio
+ * mode and the start-up log read stays without icons.
+ *
+ * @param {string|URL} [issuer]
+ * @returns {{ name: string, version: string, icons?: { src: string, mimeType: string, sizes: string[] }[] }}
+ */
+function serverInfo(issuer) {
+    if (!issuer) return { ...SERVER_INFO }
+    return {
+        ...SERVER_INFO,
+        icons: SERVER_ICONS.map(({ path, mimeType, sizes }) => ({
+            src: new URL(path, issuer).href, mimeType, sizes: [...sizes],
+        })),
+    }
+}
+
+/**
  * Builds the hosted MCP server, with no transport attached. Without a user
  * (`userId` and `githubToken`) it offers the catalog tools and the docs and
  * catalog resources only; with one also the site tools and the hosted prompts.
@@ -29,6 +57,7 @@ import { registerHostedWriteTools } from './tools/write.js'
  * @param {ReturnType<typeof import('./checkout.js').createCheckouts>} [options.checkouts] the temporary checkouts of `validate`; the process-wide ones by default, since this server lives for one request only
  * @param {(ms: number) => Promise<void>} [options.sleep] the pause between `publish`'s lookups of the deploy run (injected so tests do not wait)
  * @param {string} [options.docsFile] the docs the `nera://docs/llms-full.txt` resource serves; the bundled file by default
+ * @param {string|URL} [options.issuer] our public origin; with it the handshake names the Nera mark in `serverInfo.icons`
  * @returns {McpServer}
  */
 export function createHostedServer({
@@ -39,9 +68,10 @@ export function createHostedServer({
     checkouts = sharedCheckouts,
     sleep,
     docsFile,
+    issuer,
 } = {}) {
     const server = new McpServer(
-        { ...SERVER_INFO },
+        serverInfo(issuer),
         {
             instructions: 'Tools for Nera, a static site generator: a site is Markdown pages rendered through Pug layouts into plain HTML. This hosted server works on your Nera sites in GitHub repositories: list_sites finds them, get_site describes one, read_page and read_file read its files, write_page, write_file and delete_page change them as one commit each on the draft branch nera-draft, which goes live only with publish, validate checks the draft, publish merges the draft into main so the site\'s GitHub Actions workflow builds and deploys it once, and preview shows the live address and how the last deploy went. It also lists the Nera starter kits, themes and plugins. The full documentation is the resource nera://docs/llms-full.txt (online at https://nera.js.org/llms-full.txt).',
         },

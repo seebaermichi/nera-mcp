@@ -173,6 +173,7 @@ export function createHostedApp({
     }))
     app.post(MCP_PATH, express.json({ limit: MCP_BODY_LIMIT }), async (req, res) => {
         const server = createHostedServer({
+            issuer: base,
             fetch,
             userId: req.auth.extra?.userId,
             githubToken: (userId) => provider.githubToken(userId),

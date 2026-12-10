@@ -179,6 +179,7 @@ It is an OAuth 2.1 authorization server in front of a Streamable HTTP endpoint a
 | `/oauth/github/callback` | GitHub's redirect back to the server |
 | `/mcp` | the MCP endpoint; requires a bearer token, answers `401` with a `WWW-Authenticate` pointing at the metadata otherwise |
 | `/up` | health check for uptime monitoring, no token: `200 ok` while the token database can be read, `503 unavailable` otherwise |
+| `/favicon.ico`, `/favicon.svg`, `/icon.png` | the Nera mark, no token, cached for a week; the consent page uses it as its tab icon, and the MCP handshake names the SVG and the PNG (512×512) in `serverInfo.icons`, so a client can show it for the connector |
 
 Requirements: Node.js **22.13 or later** (for `node:sqlite`; the stdio mode stays on 22.12), a TLS proxy in front (nginx, Caddy) that serves the issuer over HTTPS, and a GitHub App with a client secret, its callback URL set to `<issuer>/oauth/github/callback` (expiring user tokens are recommended; the server refreshes them).
 
