@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createHostedApp, GITHUB_CALLBACK_PATH, HEALTH_PATH, MCP_PATH } from '../src/hosted/app.js'
+import { createHostedApp, GITHUB_CALLBACK_PATH, HEALTH_PATH, ICON_ROUTES, MCP_PATH } from '../src/hosted/app.js'
 import { CONSENT_COOKIE, CONSENT_PATH } from '../src/hosted/consent.js'
 import { createGitHubClient } from '../src/hosted/github.js'
 import { createRepoClient } from '../src/hosted/repo.js'
@@ -605,6 +606,41 @@ describe(HEALTH_PATH, () => {
         expect(() => closed.ping()).not.toThrow()
         closed.close()
         expect(() => closed.ping()).toThrow()
+    })
+})
+
+describe('icons', () => {
+    it('names the Nera mark of nera.js.org and the plugin icon', () => {
+        expect(ICON_ROUTES.map(({ path, type }) => [path, type])).toEqual([
+            ['/favicon.ico', 'image/x-icon'],
+            ['/favicon.svg', 'image/svg+xml'],
+            ['/icon.png', 'image/png'],
+        ])
+    })
+
+    it('ships every icon file in the package', () => {
+        const { files } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+        for (const { file } of ICON_ROUTES) {
+            expect(files.some((entry) => file === entry || file.startsWith(`${entry}/`)), file).toBe(true)
+        }
+    })
+
+    it.each(ICON_ROUTES)('serves $path without authentication, cached for a week', async ({ path, file, type }) => {
+        const response = await fetch(url(path))
+        expect(response.status).toBe(200)
+        expect(response.headers.get('content-type')).toBe(type)
+        expect(response.headers.get('cache-control')).toBe('public, max-age=604800')
+        expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+        expect(response.headers.get('www-authenticate')).toBeNull()
+        const onDisk = readFileSync(new URL(`../${file}`, import.meta.url))
+        expect(Buffer.from(await response.arrayBuffer()).equals(onDisk)).toBe(true)
+    })
+
+    it.each(ICON_ROUTES)('answers HEAD on $path with the headers and no body', async ({ path, type }) => {
+        const response = await fetch(url(path), { method: 'HEAD' })
+        expect(response.status).toBe(200)
+        expect(response.headers.get('content-type')).toBe(type)
+        expect(await response.text()).toBe('')
     })
 })
 

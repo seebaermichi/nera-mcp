@@ -19,6 +19,7 @@
     "files": [
         ".claude-plugin/icon.png",
         ".claude-plugin/plugin.json",
+        "assets",
         "bin",
         "docs",
         "skills",

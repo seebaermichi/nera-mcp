@@ -9,12 +9,15 @@
 //   /mcp                                        Streamable HTTP, bearer-guarded,
 //                                               rate-limited per signed-in user
 //   GET  /up                                    health check for uptime monitoring
+//   GET  /favicon.ico /favicon.svg /icon.png    the Nera mark, for the browser and
+//                                               the clients that show the connector
 //
 // The issuer is configured, never taken from the request: behind a TLS proxy
 // the request says `http://127.0.0.1:…`, while every URL we publish must be the
 // public `https://` one. `/mcp` is stateless — each POST gets a fresh server
 // and transport, bound to the caller's token through `req.auth`, whose
 // `extra.userId` picks the GitHub sign-in the site tools act as.
+import { readFileSync } from 'node:fs'
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js'
@@ -32,6 +35,22 @@ export const GITHUB_CALLBACK_PATH = '/oauth/github/callback'
 
 /** The health route for uptime monitoring: 200 `ok`, or 503 when the store fails. */
 export const HEALTH_PATH = '/up'
+
+/**
+ * The Nera mark, served without authentication: each route's file (relative
+ * to the package root, shipped through `files`) and its content type.
+ */
+export const ICON_ROUTES = Object.freeze([
+    Object.freeze({ path: '/favicon.ico', file: 'assets/favicon.ico', type: 'image/x-icon' }),
+    Object.freeze({ path: '/favicon.svg', file: 'assets/favicon.svg', type: 'image/svg+xml' }),
+    Object.freeze({ path: '/icon.png', file: '.claude-plugin/icon.png', type: 'image/png' }),
+])
+
+/** One week: the icon names carry no hash, so not `immutable`. */
+const ICON_CACHE_CONTROL = 'public, max-age=604800'
+
+/** The package root, which `ICON_ROUTES` files are relative to. */
+const PACKAGE_ROOT = new URL('../../', import.meta.url)
 
 /**
  * How many requests one signed-in user may send to `/mcp` per window. The
@@ -123,6 +142,14 @@ export function createHostedApp({
         }
         res.send('ok')
     })
+
+    // Read once here, so a missing file fails at start-up, not on a request.
+    for (const { path, file, type } of ICON_ROUTES) {
+        const body = readFileSync(new URL(file, PACKAGE_ROOT))
+        app.get(path, (req, res) => {
+            res.set({ 'Cache-Control': ICON_CACHE_CONTROL, 'X-Content-Type-Options': 'nosniff' }).type(type).send(body)
+        })
+    }
 
     app.use(mcpAuthRouter({ provider, issuerUrl: base, resourceServerUrl: resource, resourceName: 'Nera' }))
     app.post(CONSENT_PATH, express.urlencoded({ extended: false }), (req, res) => provider.handleConsent(req, res))
