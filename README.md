@@ -222,7 +222,9 @@ location / {
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
     proxy_buffering off;    # /mcp may answer with an event stream
+    proxy_read_timeout 120s;    # validate downloads a tarball first
 }
 ```
 
