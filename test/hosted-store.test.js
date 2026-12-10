@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { tempDir } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { decrypt, encrypt, hashToken, parseKey, randomToken } from '../src/hosted/crypto.js'
-import { createStore, TTL } from '../src/hosted/store.js'
+import { backupDatabase, createStore, TTL } from '../src/hosted/store.js'
 
 const KEY = Buffer.alloc(32, 7).toString('base64')
 const OTHER_KEY = Buffer.alloc(32, 9).toString('hex')
@@ -420,5 +420,59 @@ describe('createStore', () => {
         clock += TTL.refresh * 1000
         // the first pair's access token, the rotated pair, the refresh token's tombstone
         expect(store.purgeExpired()).toBe(4)
+    })
+})
+
+describe('backupDatabase', () => {
+    it('copies the open database, write-ahead log included, into a 0600 file the store opens under the same key', async () => {
+        store.saveGithubUser(GITHUB_USER)
+        const tokens = store.issueTokens({ clientId: 'client-1', userId: 4242 })
+        // a quote in the name: the target is bound, never spliced into the SQL
+        const target = path.join(tmp, "it's a backup.sqlite")
+
+        backupDatabase(file, target)
+
+        const { mode } = await fs.stat(target)
+        if (process.platform !== 'win32') expect(mode & 0o777).toBe(0o600)
+        const copy = createStore({ file: target, key: KEY, now })
+        try {
+            expect(copy.getGithubUser(4242)).toEqual({ ...GITHUB_USER, id: '4242' })
+            expect(copy.getAccessToken(tokens.accessToken)).toMatchObject({ clientId: 'client-1' })
+        } finally {
+            copy.close()
+        }
+        // the running store is untouched and goes on writing
+        store.saveClient({ client_id: 'after-backup', redirect_uris: [PARAMS.redirectUri] })
+        expect(store.getClient('after-backup')).toBeDefined()
+    })
+
+    it('refuses an existing target and leaves it as it was', async () => {
+        const target = path.join(tmp, 'backup.sqlite')
+        await fs.writeFile(target, 'yesterday')
+
+        expect(() => backupDatabase(file, target)).toThrow(`${target} already exists`)
+        expect(await fs.readFile(target, 'utf8')).toBe('yesterday')
+    })
+
+    it('refuses a missing database and creates no target', () => {
+        const target = path.join(tmp, 'backup.sqlite')
+
+        expect(() => backupDatabase(path.join(tmp, 'missing.sqlite'), target)).toThrow('there is no database at')
+        expect(existsSync(target)).toBe(false)
+    })
+
+    it('removes the target again when the copy fails', async () => {
+        const notADatabase = path.join(tmp, 'notes.sqlite')
+        await fs.writeFile(notADatabase, 'not a database, just text '.repeat(40))
+        const target = path.join(tmp, 'backup.sqlite')
+
+        expect(() => backupDatabase(notADatabase, target)).toThrow(`cannot copy ${notADatabase}`)
+        expect(existsSync(target)).toBe(false)
+    })
+
+    it('names a target folder that does not exist', () => {
+        const target = path.join(tmp, 'no-such-folder', 'backup.sqlite')
+
+        expect(() => backupDatabase(file, target)).toThrow(`cannot create ${target}`)
     })
 })

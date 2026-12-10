@@ -178,6 +178,7 @@ It is an OAuth 2.1 authorization server in front of a Streamable HTTP endpoint a
 | `/oauth/consent` | where the consent page posts: `/authorize` first shows the user which client asks, and only an approval goes on to GitHub |
 | `/oauth/github/callback` | GitHub's redirect back to the server |
 | `/mcp` | the MCP endpoint; requires a bearer token, answers `401` with a `WWW-Authenticate` pointing at the metadata otherwise |
+| `/up` | health check for uptime monitoring, no token: `200 ok` while the token database can be read, `503 unavailable` otherwise |
 
 Requirements: Node.js **22.13 or later** (for `node:sqlite`; the stdio mode stays on 22.12), a TLS proxy in front (nginx, Caddy) that serves the issuer over HTTPS, and a GitHub App with a client secret, its callback URL set to `<issuer>/oauth/github/callback` (expiring user tokens are recommended; the server refreshes them).
 
@@ -186,7 +187,7 @@ The configuration comes from the environment, so no secret shows up in the proce
 | Variable | What |
 |---|---|
 | `NERA_MCP_ISSUER` | the public origin, e.g. `https://mcp.example.org` (HTTPS; plain HTTP only for `localhost`) |
-| `NERA_MCP_DB` | the SQLite file for clients and tokens, created with mode `0600`; back it up |
+| `NERA_MCP_DB` | the SQLite file for clients and tokens, created with mode `0600`; back it up with `--backup` (below) |
 | `NERA_MCP_TOKEN_KEY` | 32 bytes as base64 or hex that encrypt the GitHub tokens: `openssl rand -base64 32`. Losing it means every user signs in again |
 | `NERA_MCP_GITHUB_CLIENT_ID` | the GitHub App's client ID |
 | `NERA_MCP_GITHUB_CLIENT_SECRET` | the GitHub App's client secret |
@@ -199,6 +200,43 @@ nera-mcp --http --port 8080 --host 127.0.0.1 --trust-proxy loopback
 -   `--trust-proxy` tells the server which proxies to believe for the client's address, which the rate limits on the OAuth endpoints count by: a number of hops (`1`) or addresses (`loopback`, `10.0.0.0/8`). Without it no proxy is trusted, and behind a proxy every client shares one limit.
 -   A missing variable, a key of the wrong size or a taken port stop the server with exit code 1 and a message on stderr. `SIGTERM` lets running requests finish (up to 10 seconds), closes the database and exits 0.
 -   Logs go to stderr and never contain a token, the key or the client secret. Our own access and refresh tokens are stored only as SHA-256 hashes (access tokens live 1 hour, refresh tokens 30 days and rotate on every use). An authorization code or refresh token sent a second time is refused and revokes every token of that sign-in, so the client has to connect again; the log gets one line naming the client id and the sign-in's grant id, never a token. A client revoking its refresh token at `/revoke` signs out that sign-in entirely (its access tokens stop working too); revoking an access token removes only that token. GitHub's tokens are stored AES-256-GCM-encrypted.
+
+### Rate limits
+
+-   `/mcp`: 120 requests a minute per signed-in user, shared by all of that user's tokens. Past it the server answers `429` with a `Retry-After` header and a JSON-RPC error; other users are unaffected. A request without a valid token gets its `401` first and counts against no one.
+-   `/authorize`, `/token`, `/register`, `/revoke`: the MCP SDK's limits, per client address. Behind a proxy that address is only right with `--trust-proxy`.
+
+### Behind nginx
+
+The server listens on `127.0.0.1`; nginx terminates TLS for the issuer's host and passes everything on. Log no query strings: GitHub's redirect to `/oauth/github/callback` carries an authorization code in it, so the access log writes the path (`$uri`) instead of the request line (`$request`):
+
+```nginx
+# in the http block
+log_format nera_mcp '$remote_addr [$time_local] "$request_method $uri" $status $body_bytes_sent';
+
+# in the server block for the issuer's host (TLS configured as usual)
+access_log /var/log/nginx/nera-mcp.access.log nera_mcp;
+
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_buffering off;    # /mcp may answer with an event stream
+}
+```
+
+Start the server with `--trust-proxy loopback`, so the rate limits count by the address nginx passes on. nginx's error log still quotes the full request line when the server cannot be reached; keep it readable by the operator only.
+
+### Backups
+
+```bash
+NERA_MCP_DB=/path/to/mcp.sqlite nera-mcp --backup /path/to/backups/mcp-$(date +%F).sqlite
+```
+
+`--backup <file>` writes a consistent copy of the database `NERA_MCP_DB` names (SQLite's `VACUUM INTO`), safe while the server runs, and exits: `0` on success, `1` with a message on stderr otherwise. The file must not exist yet (an existing one is never overwritten) and is created with mode `0600`; its folder must exist. It runs on its own, not together with `--http`, `--root` or the hosted options, and needs Node.js 22.13 or later like the hosted mode. Run it daily (cron or your host's scheduler) and delete old copies yourself, e.g. keep the last seven.
+
+The copy holds what the database holds: hashes of our tokens and the GitHub tokens encrypted under `NERA_MCP_TOKEN_KEY`. `--backup` neither reads nor writes the key; keep it apart from the backups (in the server's environment or a password manager). Restoring a backup needs the same key: without it the stored GitHub tokens and client secrets cannot be decrypted.
 
 ## License
 

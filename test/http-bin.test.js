@@ -6,6 +6,7 @@ import { tempDir } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import pkg from '../package.json' with { type: 'json' }
 import { HOSTED_ENV, hasNodeSqlite, HostedConfigError, parsePort, parseTrustProxy, readHostedConfig } from '../src/hosted/config.js'
+import { createStore } from '../src/hosted/store.js'
 
 const BIN = path.join(import.meta.dirname, '..', 'bin', 'nera-mcp.js')
 const EXIT_MS = 15000
@@ -169,6 +170,96 @@ describe('bin/nera-mcp.js --http', () => {
 
         expect(await bin.exited).toBe(1)
         expect(bin.out.stderr).toContain('--port must be a number from 0 to 65535 (got eighty)')
+    }, EXIT_MS)
+})
+
+describe('bin/nera-mcp.js --backup', () => {
+    let dir
+    let db
+    let bin
+
+    beforeEach(async () => {
+        dir = tempDir('nera-mcp-backup-')
+        db = path.join(dir, 'mcp.sqlite')
+        const store = createStore({ file: db, key: TOKEN_KEY })
+        store.saveClient({ client_id: 'client-1', redirect_uris: ['https://claude.ai/api/mcp/auth_callback'] })
+        store.close()
+    })
+
+    afterEach(async () => {
+        if (bin && bin.child.exitCode === null && bin.child.signalCode === null) {
+            bin.child.kill('SIGKILL')
+            await bin.exited
+        }
+        bin = undefined
+    })
+
+    it('copies NERA_MCP_DB to a new file, exits 0 and says so on stderr only', async () => {
+        const target = path.join(dir, 'backup.sqlite')
+        bin = startBin(['--backup', target], { NERA_MCP_DB: db })
+
+        expect(await bin.exited).toBe(0)
+        expect(bin.out.stdout).toBe('')
+        expect(bin.out.stderr).toContain(`nera-mcp: backed up ${db} to ${target}`)
+        const copy = createStore({ file: target, key: TOKEN_KEY })
+        try {
+            expect(copy.getClient('client-1')).toMatchObject({ client_id: 'client-1' })
+        } finally {
+            copy.close()
+        }
+    }, EXIT_MS)
+
+    it('reads only NERA_MCP_DB and never prints the other settings', async () => {
+        bin = startBin(['--backup', path.join(dir, 'backup.sqlite')], hostedEnv(dir))
+
+        expect(await bin.exited).toBe(0)
+        for (const secret of SECRETS) expect(bin.out.stderr).not.toContain(secret)
+    }, EXIT_MS)
+
+    it('exits 1 on an existing target and leaves it as it was', async () => {
+        const target = path.join(dir, 'backup.sqlite')
+        await fs.writeFile(target, 'yesterday')
+        bin = startBin(['--backup', target], { NERA_MCP_DB: db })
+
+        expect(await bin.exited).toBe(1)
+        expect(bin.out.stderr).toContain(`backup failed: ${target} already exists`)
+        expect(await fs.readFile(target, 'utf8')).toBe('yesterday')
+    }, EXIT_MS)
+
+    it('exits 1 without NERA_MCP_DB', async () => {
+        bin = startBin(['--backup', path.join(dir, 'backup.sqlite')])
+
+        expect(await bin.exited).toBe(1)
+        expect(bin.out.stderr).toContain('--backup needs the environment variable NERA_MCP_DB')
+    }, EXIT_MS)
+
+    it('exits 1 when NERA_MCP_DB names no file', async () => {
+        bin = startBin(['--backup', path.join(dir, 'backup.sqlite')], { NERA_MCP_DB: path.join(dir, 'missing.sqlite') })
+
+        expect(await bin.exited).toBe(1)
+        expect(bin.out.stderr).toContain('backup failed: there is no database at')
+    }, EXIT_MS)
+
+    it('exits 1 on an empty file name', async () => {
+        bin = startBin(['--backup', ' '], { NERA_MCP_DB: db })
+
+        expect(await bin.exited).toBe(1)
+        expect(bin.out.stderr).toContain('--backup needs a file name')
+    }, EXIT_MS)
+
+    it.each([
+        [['--http'], '--http'],
+        [['--root', '.'], '--root'],
+        [['--port', '8080'], '--port'],
+        [['--http', '--trust-proxy', 'loopback'], '--http, --trust-proxy'],
+    ])('exits 1 on --backup together with %j', async (extra, named) => {
+        const target = path.join(dir, 'backup.sqlite')
+        bin = startBin(['--backup', target, ...extra], hostedEnv(dir))
+
+        expect(await bin.exited).toBe(1)
+        expect(bin.out.stderr).toContain(`--backup runs on its own: leave out ${named}.`)
+        expect(bin.out.stdout).toBe('')
+        await expect(fs.access(target)).rejects.toThrow()
     }, EXIT_MS)
 })
 

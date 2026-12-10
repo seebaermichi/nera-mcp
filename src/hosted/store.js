@@ -15,10 +15,10 @@
 // grant (OAuth 2.1's code reuse rule, the Security BCP's refresh-token reuse
 // detection); the operator learns of it through one `log` line naming the
 // client id and the grant id, never a token or its hash. Only the hosted mode
-// loads this module — `node:sqlite` needs Node >= 22.13, while the stdio
+// and `--backup` load this module — `node:sqlite` needs Node >= 22.13, while the stdio
 // server (`src/server.js`) stays on the package's 22.12 floor.
 import { randomUUID, timingSafeEqual } from 'node:crypto'
-import { chmodSync } from 'node:fs'
+import { chmodSync, closeSync, existsSync, openSync, rmSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { decrypt, encrypt, hashToken, parseKey, randomToken } from './crypto.js'
 
@@ -496,4 +496,48 @@ export function createStore({ file, key, now = Date.now, log = () => {} }) {
 
     store.purgeExpired()
     return store
+}
+
+/**
+ * Writes a consistent copy of the store's database to `target` with SQLite's
+ * `VACUUM INTO`, safe while the server is running and writing: the copy is one
+ * snapshot, write-ahead log included. The source is opened read-only. The
+ * target is created first, exclusively and with mode `0600` (it holds the
+ * same hashes and encrypted GitHub tokens as the database), so an existing
+ * file is never overwritten, not even one that appears between a check and
+ * the copy; SQLite then fills the empty file. A failed copy removes the file
+ * it created. The token key is not needed and never written anywhere.
+ *
+ * @param {string} file the database, as `NERA_MCP_DB` names it
+ * @param {string} target the new backup file; its folder must exist
+ * @throws {Error} when the database does not exist or cannot be read, or the
+ *   target exists or cannot be written; the message names paths, nothing else
+ */
+export function backupDatabase(file, target) {
+    if (!existsSync(file)) {
+        throw new Error(`there is no database at ${file}`)
+    }
+    let handle
+    try {
+        handle = openSync(target, 'wx', 0o600)
+    } catch (error) {
+        if (error.code === 'EEXIST') {
+            const message = `${target} already exists; a backup never overwrites a file, so give a new name`
+            throw new Error(message, { cause: error })
+        }
+        throw new Error(`cannot create ${target}: ${error.message}`, { cause: error })
+    }
+    closeSync(handle)
+
+    let db
+    try {
+        db = new DatabaseSync(file, { readOnly: true })
+        // the target is a bound parameter, never part of the SQL text
+        db.prepare('VACUUM INTO ?').run(target)
+    } catch (error) {
+        rmSync(target, { force: true })
+        throw new Error(`cannot copy ${file}: ${error.message}`, { cause: error })
+    } finally {
+        db?.close()
+    }
 }

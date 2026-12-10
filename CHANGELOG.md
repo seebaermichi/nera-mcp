@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 -   Hosted mode: `/mcp` is rate-limited per signed-in user, 120 requests a minute shared by all of that user's tokens. A request past the limit is answered with HTTP 429, a `Retry-After` header and a JSON-RPC error (code `-32000`); other users are unaffected. The limiter runs after the bearer check, so a request without a valid token still gets the 401 and takes no one's budget. `/authorize`, `/token`, `/register` and `/revoke` keep the MCP SDK's limits per address (behind a proxy, set `--trust-proxy`).
 -   Hosted mode: `GET /up` for uptime monitoring. It needs no token and answers `200 ok` while the token database can be read, `503 unavailable` (and a line on stderr) when it cannot.
+-   `nera-mcp --backup <file>` writes a consistent copy of the hosted mode's token database (`NERA_MCP_DB`) with SQLite's `VACUUM INTO`, safe while the server runs, and exits 0 (1 with a message on stderr on failure). The file must not exist yet and is created with mode `0600`; the token key is neither read nor written. It runs on its own (refused together with `--http`, `--root` or the hosted options) and needs Node 22.13 or later, like the hosted mode.
+-   README: the operator section names `/up`, the rate limits, `--backup` and an nginx configuration that logs no query strings.
 
 ### Changed
 
