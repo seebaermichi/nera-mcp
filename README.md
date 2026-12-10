@@ -195,7 +195,7 @@ The configuration comes from the environment, so no secret shows up in the proce
 | `NERA_MCP_PRIVACY_URL` | optional: the privacy policy for this service, linked on the consent page (HTTPS) |
 | `NERA_MCP_TERMS_URL` | optional: the terms of use for this service, linked on the consent page (HTTPS) |
 
-The consent page shows a footer with a link for each of the last three that is set, and none when none is. A value that is not an `https:` URL stops the server at start with a message naming the variable. The texts stay on the operator's own site, so changing them needs no new release.
+The consent page shows a footer with a link for each of the last three that is set, and none when none is. With `NERA_MCP_TERMS_URL` set, the page also says above its buttons that approving accepts the terms of use, linking them. A value that is not an `https:` URL stops the server at start with a message naming the variable. The texts stay on the operator's own site, so changing them needs no new release.
 
 ```bash
 nera-mcp --http --port 8080 --host 127.0.0.1 --trust-proxy loopback

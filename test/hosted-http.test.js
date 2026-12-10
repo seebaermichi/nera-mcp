@@ -342,6 +342,37 @@ describe('legal links on the consent page', () => {
         expect(footerLinks(html)).toEqual([['https://example.org/a?x=1&amp;y=&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;', 'Imprint']])
     })
 
+    /** The sentence that makes approving the acceptance of the terms, or undefined. */
+    function termsNotice(html) {
+        return /<p>By approving, you accept the <a href="([^"]*)">terms of use<\/a>\.<\/p>/.exec(html)
+    }
+
+    it('says above the buttons that approving accepts the terms of use, linking the footer\'s URL', async () => {
+        const { html } = await consentPageWith(LEGAL)
+        const notice = termsNotice(html)
+        expect(notice?.[1]).toBe(LEGAL.terms)
+        // inside the form, before Approve: read before the user approves
+        expect(notice.index).toBeGreaterThan(html.indexOf('<form '))
+        expect(notice.index).toBeLessThan(html.indexOf('<button type="submit" name="decision" value="approve">'))
+        expect(footerLinks(html)).toContainEqual([notice[1], 'Terms of use'])
+    })
+
+    it('has no terms sentence without a terms URL', async () => {
+        const page = await fetch(authorizeUrl((await register()).client_id, pkce().challenge), { redirect: 'manual' })
+        expect(await page.text()).not.toContain('By approving')
+        const { html } = await consentPageWith({ imprint: LEGAL.imprint, privacy: LEGAL.privacy })
+        expect(html).not.toContain('By approving')
+        expect(html).not.toContain('terms of use')
+    })
+
+    it('escapes the terms URL in the sentence like in the footer', async () => {
+        const { html } = await consentPageWith({ terms: 'https://example.org/t?x=1&y="><script>alert(1)</script>' })
+        const escaped = 'https://example.org/t?x=1&amp;y=&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;'
+        expect(html).not.toContain('<script>')
+        expect(termsNotice(html)?.[1]).toBe(escaped)
+        expect(footerLinks(html)).toEqual([[escaped, 'Terms of use']])
+    })
+
     it('keeps a CSP whose style hash matches the page\'s one style block', async () => {
         const { html, csp } = await consentPageWith(LEGAL)
         const styles = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)]

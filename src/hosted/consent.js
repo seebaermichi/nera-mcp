@@ -87,6 +87,19 @@ function legalFooter(legal) {
 }
 
 /**
+ * The sentence that makes approving the acceptance of the terms of use, or
+ * nothing when no terms page is set. It sits in the form, right above the
+ * buttons, so it is read before the user approves; its link is the footer's.
+ *
+ * @param {string} [terms] the terms of use URL (https, checked by `readHostedConfig`)
+ * @returns {string}
+ */
+function termsNotice(terms) {
+    if (!terms) return ''
+    return `<p>By approving, you accept the <a href="${escapeHtml(terms)}">terms of use</a>.</p>\n`
+}
+
+/**
  * What the page shows as the place the client sends the user back to: the
  * host of a web redirect URI, the whole URI for a custom scheme or loopback
  * app without one.
@@ -109,7 +122,7 @@ export function redirectTarget(redirectUri) {
  * @param {string} page.state our pending state
  * @param {string} page.csrfToken the browser-binding token, also in the cookie
  * @param {string} [page.action] where the form posts
- * @param {{ imprint?: string, privacy?: string, terms?: string }} [page.legal] the operator's legal pages, linked in the footer
+ * @param {{ imprint?: string, privacy?: string, terms?: string }} [page.legal] the operator's legal pages, linked in the footer; with `terms`, approving accepts them
  * @returns {string} the HTML
  */
 export function renderConsentPage({
@@ -134,7 +147,7 @@ just now and you recognise that address.</p>
 <form method="post" action="${escapeHtml(action)}">
 <input type="hidden" name="state" value="${escapeHtml(state)}">
 <input type="hidden" name="csrf_token" value="${escapeHtml(csrfToken)}">
-<div class="actions">
+${termsNotice(legal.terms)}<div class="actions">
 <button type="submit" name="decision" value="approve">Approve</button>
 <button type="submit" name="decision" value="deny">Deny</button>
 </div>

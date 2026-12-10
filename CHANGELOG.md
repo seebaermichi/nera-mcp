@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 -   Hosted mode: the consent page links the operator's imprint, privacy policy and terms of use in a footer, from the optional environment variables `NERA_MCP_IMPRINT_URL`, `NERA_MCP_PRIVACY_URL` and `NERA_MCP_TERMS_URL`. Only the ones set are shown, and no footer when none is. A value that is not an `https:` URL stops the server at start with a message naming the variable. `createHostedApp()` takes them as the optional `legal: { imprint, privacy, terms }` and refuses one that is not `https:`.
+-   Hosted mode: with `NERA_MCP_TERMS_URL` set, the consent page says above its buttons "By approving, you accept the terms of use.", with "terms of use" linking that URL, so approving accepts the terms. Without it the page has no such sentence.
 -   README: "Data the hosted service keeps" lists what the hosted mode stores, for how long, and what it never stores, as the source for a hosted service's privacy policy; the operator table names the three new variables.
 
 ### Changed
