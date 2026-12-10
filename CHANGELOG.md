@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-10
+
+### Changed
+
+-   Hosted mode: a GitHub sign-in (the login and its encrypted GitHub tokens) is deleted once no authorization code or token of ours names it any more, so it is kept at most as long as the grant's last refresh token (30 days after the last use). The purge of expired rows and unused sign-ins now runs every hour while the server runs, not only when it starts.
+
 ## [1.6.0] - 2026-12-10
 
 ### Added

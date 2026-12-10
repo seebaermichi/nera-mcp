@@ -3,9 +3,9 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { tempDir } from '@nera-static/test-utils'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { decrypt, encrypt, hashToken, parseKey, randomToken } from '../src/hosted/crypto.js'
-import { backupDatabase, createStore, TTL } from '../src/hosted/store.js'
+import { backupDatabase, createStore, PURGE_INTERVAL_MS, schedulePurge, TTL } from '../src/hosted/store.js'
 
 const KEY = Buffer.alloc(32, 7).toString('base64')
 const OTHER_KEY = Buffer.alloc(32, 9).toString('hex')
@@ -359,6 +359,8 @@ describe('createStore', () => {
 
     it('fails to read GitHub tokens back under another key', () => {
         store.saveGithubUser(GITHUB_USER)
+        // a live grant keeps the user through the purge when the store opens
+        store.issueTokens({ clientId: 'client-1', userId: GITHUB_USER.id })
         store.close()
         store = createStore({ file, key: OTHER_KEY, now })
         expect(() => store.getGithubUser(4242)).toThrow(/token key differs/)
@@ -420,6 +422,98 @@ describe('createStore', () => {
         clock += TTL.refresh * 1000
         // the first pair's access token, the rotated pair, the refresh token's tombstone
         expect(store.purgeExpired()).toBe(4)
+    })
+
+    it('purges a GitHub user only once no code or token names them', () => {
+        const withToken = { ...GITHUB_USER, id: 1, login: 'with-token' }
+        const withCode = { ...GITHUB_USER, id: 2, login: 'with-code' }
+        const withNothing = { ...GITHUB_USER, id: 3, login: 'with-nothing' }
+        for (const user of [withToken, withCode, withNothing]) store.saveGithubUser(user)
+        const tokens = store.issueTokens({ clientId: 'client-1', userId: 1 })
+        store.saveCode({ clientId: 'client-1', userId: 2, params: PARAMS })
+
+        expect(store.purgeExpired()).toBe(1)
+        expect(store.getGithubUser(3)).toBeNull()
+        expect(store.getGithubUser(1)?.login).toBe('with-token')
+        expect(store.getGithubUser(2)?.login).toBe('with-code')
+
+        // the code expires: it and its user go in the same run
+        clock += TTL.code * 1000
+        expect(store.purgeExpired()).toBe(2)
+        expect(store.getGithubUser(2)).toBeNull()
+
+        // the access token expires, the live refresh token keeps the user
+        clock += TTL.access * 1000
+        expect(store.purgeExpired()).toBe(1)
+        expect(store.getGithubUser(1)?.login).toBe('with-token')
+
+        // a rotation carries the user over to the new pair
+        const rotated = store.rotateRefreshToken(tokens.refreshToken, { clientId: 'client-1' })
+        expect(rotated).not.toBeNull()
+        expect(store.purgeExpired()).toBe(0)
+
+        // the last refresh token expires: tokens, tombstone and user go together
+        clock += TTL.refresh * 1000
+        expect(store.purgeExpired()).toBe(4)
+        expect(countRows('github_users')).toBe(0)
+    })
+
+    it('purges a GitHub user whose grant was revoked', () => {
+        store.saveGithubUser(GITHUB_USER)
+        const tokens = store.issueTokens({ clientId: 'client-1', userId: GITHUB_USER.id })
+        expect(store.revokeToken(tokens.refreshToken, { clientId: 'client-1' })).toBe(true)
+        expect(store.purgeExpired()).toBe(1)
+        expect(store.getGithubUser(GITHUB_USER.id)).toBeNull()
+    })
+})
+
+describe('schedulePurge', () => {
+    beforeEach(() => {
+        vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    it('purges hourly until stopped, without keeping the process alive', () => {
+        const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
+        const fake = { purgeExpired: vi.fn(() => 0) }
+        const stop = schedulePurge(fake)
+        expect(PURGE_INTERVAL_MS).toBe(60 * 60 * 1000)
+        expect(setIntervalSpy.mock.results[0].value.hasRef()).toBe(false)
+        vi.advanceTimersByTime(PURGE_INTERVAL_MS - 1)
+        expect(fake.purgeExpired).not.toHaveBeenCalled()
+        vi.advanceTimersByTime(1)
+        expect(fake.purgeExpired).toHaveBeenCalledTimes(1)
+        vi.advanceTimersByTime(2 * PURGE_INTERVAL_MS)
+        expect(fake.purgeExpired).toHaveBeenCalledTimes(3)
+        stop()
+        vi.advanceTimersByTime(5 * PURGE_INTERVAL_MS)
+        expect(fake.purgeExpired).toHaveBeenCalledTimes(3)
+        setIntervalSpy.mockRestore()
+    })
+
+    it('logs a failed purge and tries again at the next tick', () => {
+        const lines = []
+        const fake = { purgeExpired: vi.fn(() => { throw new Error('database is locked') }) }
+        const stop = schedulePurge(fake, { intervalMs: 1000, log: (line) => lines.push(line) })
+        vi.advanceTimersByTime(2000)
+        stop()
+        expect(fake.purgeExpired).toHaveBeenCalledTimes(2)
+        expect(lines).toEqual([
+            'purging the token database failed: database is locked',
+            'purging the token database failed: database is locked',
+        ])
+    })
+
+    it('purges a real store on schedule', () => {
+        store.saveGithubUser(GITHUB_USER)
+        const stop = schedulePurge(store, { intervalMs: 1000 })
+        expect(store.getGithubUser(GITHUB_USER.id)).not.toBeNull()
+        vi.advanceTimersByTime(1000)
+        stop()
+        expect(store.getGithubUser(GITHUB_USER.id)).toBeNull()
     })
 })
 

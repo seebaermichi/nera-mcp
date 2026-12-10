@@ -143,6 +143,9 @@ export function createStore({ file, key, now = Date.now, log = () => {} }) {
             VALUES (?, ?, ?, ?, ?, ?, ?)`),
         getGithubUser: db.prepare('SELECT * FROM github_users WHERE user_id = ?'),
         purge: ['pending', 'codes', 'tokens', 'tombstones'].map((table) => db.prepare(`DELETE FROM ${table} WHERE expires_at <= ?`)),
+        // runs after the expiry statements, so a user whose last grant just expired goes in the same run
+        purgeOrphanUsers: db.prepare(`DELETE FROM github_users
+            WHERE user_id NOT IN (SELECT user_id FROM codes) AND user_id NOT IN (SELECT user_id FROM tokens)`),
         ping: db.prepare('SELECT 1 FROM clients LIMIT 1'),
     }
 
@@ -472,13 +475,17 @@ export function createStore({ file, key, now = Date.now, log = () => {} }) {
 
         /**
          * Deletes every expired pending authorization, code, token and
-         * tombstone.
+         * tombstone, then every GitHub user (login and encrypted tokens) that
+         * no code or token names any more: a sign-in is kept only while a
+         * grant uses it. A user saved at GitHub's callback is safe, since the
+         * code naming them is saved in the same synchronous turn.
          *
          * @returns {number} how many rows went
          */
         purgeExpired() {
             const at = seconds()
-            return statements.purge.reduce((count, statement) => count + Number(statement.run(at).changes), 0)
+            const expired = statements.purge.reduce((count, statement) => count + Number(statement.run(at).changes), 0)
+            return expired + Number(statements.purgeOrphanUsers.run().changes)
         },
 
         /**
@@ -496,6 +503,33 @@ export function createStore({ file, key, now = Date.now, log = () => {} }) {
 
     store.purgeExpired()
     return store
+}
+
+/** How often the hosted mode purges while it runs: hourly. */
+export const PURGE_INTERVAL_MS = 60 * 60 * 1000
+
+/**
+ * Runs `store.purgeExpired()` every `intervalMs` while the server runs, so
+ * expired rows and unused GitHub sign-ins go without a restart. The timer is
+ * unref'd and never keeps the process alive. A failing purge is logged and
+ * tried again at the next tick, never thrown into the event loop.
+ *
+ * @param {{purgeExpired: () => number}} store
+ * @param {object} [options]
+ * @param {number} [options.intervalMs] defaults to `PURGE_INTERVAL_MS`
+ * @param {(message: string) => void} [options.log] receives one line per failed purge
+ * @returns {() => void} stops the schedule
+ */
+export function schedulePurge(store, { intervalMs = PURGE_INTERVAL_MS, log = () => {} } = {}) {
+    const timer = setInterval(() => {
+        try {
+            store.purgeExpired()
+        } catch (error) {
+            log(`purging the token database failed: ${error.message}`)
+        }
+    }, intervalMs)
+    timer.unref()
+    return () => clearInterval(timer)
 }
 
 /**

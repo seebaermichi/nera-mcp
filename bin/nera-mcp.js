@@ -249,7 +249,8 @@ async function serveHttp() {
     const host = options.host ?? DEFAULT_HOST
 
     const [
-        { createServer }, { createHostedApp, GITHUB_CALLBACK_PATH }, { createGitHubClient }, { createStore },
+        { createServer }, { createHostedApp, GITHUB_CALLBACK_PATH }, { createGitHubClient },
+        { createStore, schedulePurge },
     ] = await Promise.all([
         import('node:http'),
         import('../src/hosted/app.js'),
@@ -287,6 +288,7 @@ async function serveHttp() {
         fail(`cannot listen on ${host}:${port}: ${error.message}`)
     }
 
+    const stopPurge = schedulePurge(store, { log })
     let closing = false
 
     /**
@@ -297,6 +299,7 @@ async function serveHttp() {
     function shutdown() {
         if (closing) process.exit(0)
         closing = true
+        stopPurge()
         const cutOff = setTimeout(() => server.closeAllConnections(), SHUTDOWN_GRACE_MS)
         cutOff.unref()
         server.close(() => {
