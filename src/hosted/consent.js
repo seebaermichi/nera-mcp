@@ -36,8 +36,11 @@ button {
     background: #f6f8fa; cursor: pointer;
 }
 button[value="approve"] { background: #1f883d; border-color: #1f883d; color: #fff; }
+footer { margin-top: 3rem; font-size: 0.875rem; color: #59636e; }
+footer a { color: inherit; }
 @media (prefers-color-scheme: dark) {
     body { color: #e6edf3; background: #0d1117; }
+    footer { color: #9198a1; }
     button { background: #21262d; border-color: #30363d; color: #e6edf3; }
 }
 `
@@ -60,6 +63,28 @@ export const CONSENT_HEADERS = Object.freeze({
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
 })
+
+/** The footer's links to the operator's legal pages, in the order shown. */
+const LEGAL_LINKS = Object.freeze([
+    ['imprint', 'Imprint'],
+    ['privacy', 'Privacy'],
+    ['terms', 'Terms of use'],
+])
+
+/**
+ * The footer with the operator's legal pages, or nothing when none is set.
+ * The URLs come from the operator's configuration (https only, checked by
+ * `readHostedConfig`) and are escaped like every other value on the page.
+ *
+ * @param {{ imprint?: string, privacy?: string, terms?: string }} legal
+ * @returns {string}
+ */
+function legalFooter(legal) {
+    const links = LEGAL_LINKS
+        .filter(([key]) => legal[key])
+        .map(([key, label]) => `<a href="${escapeHtml(legal[key])}">${label}</a>`)
+    return links.length === 0 ? '' : `<footer>\n${links.join(' · \n')}\n</footer>\n`
+}
 
 /**
  * What the page shows as the place the client sends the user back to: the
@@ -84,9 +109,12 @@ export function redirectTarget(redirectUri) {
  * @param {string} page.state our pending state
  * @param {string} page.csrfToken the browser-binding token, also in the cookie
  * @param {string} [page.action] where the form posts
+ * @param {{ imprint?: string, privacy?: string, terms?: string }} [page.legal] the operator's legal pages, linked in the footer
  * @returns {string} the HTML
  */
-export function renderConsentPage({ clientName, clientId, redirectUri, state, csrfToken, action = CONSENT_PATH }) {
+export function renderConsentPage({
+    clientName, clientId, redirectUri, state, csrfToken, action = CONSENT_PATH, legal = {},
+}) {
     const name = clientName?.trim() ? clientName.trim() : `An application without a name (${clientId})`
     return `<!doctype html>
 <html lang="en">
@@ -111,7 +139,7 @@ just now and you recognise that address.</p>
 <button type="submit" name="decision" value="deny">Deny</button>
 </div>
 </form>
-</body>
+${legalFooter(legal)}</body>
 </html>
 `
 }

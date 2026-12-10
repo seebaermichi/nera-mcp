@@ -127,6 +127,40 @@ describe('bin/nera-mcp.js --http', () => {
         for (const secret of SECRETS) expect(bin.out.stderr).not.toContain(secret)
     }, EXIT_MS)
 
+    it('exits 1 on a legal page URL that is not https, naming the variable', async () => {
+        bin = startBin(['--http', '--port', '0'], { ...hostedEnv(dir), NERA_MCP_TERMS_URL: 'http://nera-pro.app/terms' })
+
+        expect(await bin.exited).toBe(1)
+        expect(bin.out.stderr).toContain('NERA_MCP_TERMS_URL must be an https URL')
+        expect(bin.out.stderr).not.toContain('http://nera-pro.app/terms')
+        expect(bin.out.stdout).toBe('')
+    }, EXIT_MS)
+
+    it('links the configured legal pages on the consent page', async () => {
+        const imprint = 'https://nera-pro.app/imprint'
+        bin = startBin(['--http', '--port', '0'], { ...hostedEnv(dir), NERA_MCP_IMPRINT_URL: imprint })
+        const base = `http://127.0.0.1:${await bin.listening}`
+        const redirectUri = 'https://claude.ai/api/mcp/auth_callback'
+        const registered = await fetch(`${base}/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ client_name: 'Claude', redirect_uris: [redirectUri], token_endpoint_auth_method: 'none' }),
+        })
+        const { client_id: clientId } = await registered.json()
+        const query = new URLSearchParams({
+            response_type: 'code', client_id: clientId, redirect_uri: redirectUri,
+            code_challenge: 'x'.repeat(43), code_challenge_method: 'S256', state: 's',
+        })
+
+        const page = await fetch(`${base}/authorize?${query}`, { redirect: 'manual' })
+
+        expect(page.status).toBe(200)
+        const html = await page.text()
+        expect(html).toContain(`<footer>\n<a href="${imprint}">Imprint</a>\n</footer>`)
+        bin.child.kill('SIGTERM')
+        expect(await bin.exited).toBe(0)
+    }, EXIT_MS)
+
     it('exits 1 on a token key of the wrong size, without quoting it', async () => {
         const badKey = 'c2hvcnQta2V5'
         bin = startBin(['--http', '--port', '0'], { ...hostedEnv(dir), NERA_MCP_TOKEN_KEY: badKey })
@@ -288,7 +322,32 @@ describe('readHostedConfig', () => {
             tokenKey: TOKEN_KEY,
             githubClientId: 'Iv1.nera-test',
             githubClientSecret: CLIENT_SECRET,
+            legal: {},
         })
+    })
+
+    it('reads the legal pages\' URLs, trimmed, and leaves out the blank ones', () => {
+        const env = {
+            ...hostedEnv('/srv'),
+            NERA_MCP_IMPRINT_URL: ' https://nera-pro.app/imprint ',
+            NERA_MCP_PRIVACY_URL: '  ',
+            NERA_MCP_TERMS_URL: 'https://nera-pro.app/mcp/terms',
+        }
+        expect(readHostedConfig(env).legal).toEqual({
+            imprint: 'https://nera-pro.app/imprint',
+            terms: 'https://nera-pro.app/mcp/terms',
+        })
+    })
+
+    it.each([
+        ['NERA_MCP_IMPRINT_URL', 'http://nera-pro.app/imprint'],
+        ['NERA_MCP_PRIVACY_URL', 'javascript:alert(1)'],
+        ['NERA_MCP_TERMS_URL', 'legal.example/terms'],
+    ])('refuses %s = %s: only https', (name, value) => {
+        const read = () => readHostedConfig({ ...hostedEnv('/srv'), [name]: value })
+        expect(read).toThrow(HostedConfigError)
+        expect(read).toThrow(new RegExp(`^${name} must be an https URL`))
+        expect(read).not.toThrow(value)
     })
 
     it('treats a blank value as missing', () => {

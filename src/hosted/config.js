@@ -15,6 +15,16 @@ export const HOSTED_ENV = Object.freeze({
     NERA_MCP_GITHUB_CLIENT_SECRET: 'the GitHub App\'s client secret',
 })
 
+/**
+ * The optional environment variables for the operator's legal pages, linked
+ * from the consent page's footer, with the key each one gets in `legal`.
+ */
+export const LEGAL_ENV = Object.freeze({
+    NERA_MCP_IMPRINT_URL: 'imprint',
+    NERA_MCP_PRIVACY_URL: 'privacy',
+    NERA_MCP_TERMS_URL: 'terms',
+})
+
 /** The first Node releases with an unflagged `node:sqlite` on the 22 and 23 lines. */
 const SQLITE_SINCE = Object.freeze({ 22: '22.13.0', 23: '23.4.0' })
 /** The floor for every other line: 24 and later have it from their first release, older lines never. */
@@ -44,8 +54,8 @@ export function hasNodeSqlite(version) {
  * in one error, so the operator fixes them in one go.
  *
  * @param {Record<string, string|undefined>} env usually `process.env`
- * @returns {{ issuer: string, db: string, tokenKey: string, githubClientId: string, githubClientSecret: string }}
- * @throws {HostedConfigError} when a variable is missing or empty
+ * @returns {{ issuer: string, db: string, tokenKey: string, githubClientId: string, githubClientSecret: string, legal: { imprint?: string, privacy?: string, terms?: string } }}
+ * @throws {HostedConfigError} when a variable is missing or empty, or a legal page's URL is not https
  */
 export function readHostedConfig(env) {
     const missing = Object.keys(HOSTED_ENV).filter((name) => !env[name]?.trim())
@@ -59,7 +69,29 @@ export function readHostedConfig(env) {
         tokenKey: env.NERA_MCP_TOKEN_KEY.trim(),
         githubClientId: env.NERA_MCP_GITHUB_CLIENT_ID.trim(),
         githubClientSecret: env.NERA_MCP_GITHUB_CLIENT_SECRET.trim(),
+        legal: readLegalUrls(env),
     }
+}
+
+/**
+ * Reads the legal pages' URLs; an unset or blank variable is left out. Only
+ * `https:` passes, so no `javascript:` or plain-http link reaches the page.
+ *
+ * @param {Record<string, string|undefined>} env
+ * @returns {{ imprint?: string, privacy?: string, terms?: string }}
+ * @throws {HostedConfigError} naming the variable whose value is not an https URL
+ */
+function readLegalUrls(env) {
+    const legal = {}
+    for (const [name, key] of Object.entries(LEGAL_ENV)) {
+        const text = env[name]?.trim()
+        if (!text) continue
+        if (URL.parse(text)?.protocol !== 'https:') {
+            throw new HostedConfigError(`${name} must be an https URL, e.g. https://example.org/${key}.`)
+        }
+        legal[key] = text
+    }
+    return legal
 }
 
 /**

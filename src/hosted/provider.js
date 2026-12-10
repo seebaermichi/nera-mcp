@@ -71,8 +71,9 @@ export class SignInRequiredError extends Error {
  * @param {string|URL} options.resource the protected resource we issue tokens for, `<issuer>/mcp`
  * @param {() => number} [options.now] the clock in milliseconds
  * @param {(message: string) => void} [options.log] where failures are reported (never with a token in them)
+ * @param {{ imprint?: string, privacy?: string, terms?: string }} [options.legal] the operator's legal pages, linked on the consent page
  */
-export function createProvider({ store, github, resource, now = Date.now, log = () => {} }) {
+export function createProvider({ store, github, resource, now = Date.now, log = () => {}, legal = {} }) {
     if (!resource) throw new Error('createProvider needs the protected resource it issues tokens for (<issuer>/mcp).')
     const hostedResource = new URL(resource)
     const seconds = () => Math.floor(now() / 1000)
@@ -190,6 +191,7 @@ export function createProvider({ store, github, resource, now = Date.now, log = 
                 redirectUri: params.redirectUri,
                 state,
                 csrfToken: browserToken,
+                legal,
             }))
         },
 

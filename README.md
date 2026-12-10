@@ -191,6 +191,11 @@ The configuration comes from the environment, so no secret shows up in the proce
 | `NERA_MCP_TOKEN_KEY` | 32 bytes as base64 or hex that encrypt the GitHub tokens: `openssl rand -base64 32`. Losing it means every user signs in again |
 | `NERA_MCP_GITHUB_CLIENT_ID` | the GitHub App's client ID |
 | `NERA_MCP_GITHUB_CLIENT_SECRET` | the GitHub App's client secret |
+| `NERA_MCP_IMPRINT_URL` | optional: the operator's imprint, linked on the consent page (HTTPS) |
+| `NERA_MCP_PRIVACY_URL` | optional: the privacy policy for this service, linked on the consent page (HTTPS) |
+| `NERA_MCP_TERMS_URL` | optional: the terms of use for this service, linked on the consent page (HTTPS) |
+
+The consent page shows a footer with a link for each of the last three that is set, and none when none is. A value that is not an `https:` URL stops the server at start with a message naming the variable. The texts stay on the operator's own site, so changing them needs no new release.
 
 ```bash
 nera-mcp --http --port 8080 --host 127.0.0.1 --trust-proxy loopback
@@ -239,6 +244,29 @@ NERA_MCP_DB=/path/to/mcp.sqlite nera-mcp --backup /path/to/backups/mcp-$(date +%
 `--backup <file>` writes a consistent copy of the database `NERA_MCP_DB` names (SQLite's `VACUUM INTO`), safe while the server runs, and exits: `0` on success, `1` with a message on stderr otherwise. The file must not exist yet (an existing one is never overwritten) and is created with mode `0600`; its folder must exist. It runs on its own, not together with `--http`, `--root` or the hosted options, and needs Node.js 22.13 or later like the hosted mode. Run it daily (cron or your host's scheduler) and delete old copies yourself, e.g. keep the last seven.
 
 The copy holds what the database holds: hashes of our tokens and the GitHub tokens encrypted under `NERA_MCP_TOKEN_KEY`. `--backup` neither reads nor writes the key; keep it apart from the backups (in the server's environment or a password manager). Restoring a backup needs the same key: without it the stored GitHub tokens and client secrets cannot be decrypted.
+
+### Data the hosted service keeps
+
+What the server stores, for how long, and what it never stores. A privacy policy for a hosted service is written from this list.
+
+In the database (`NERA_MCP_DB`):
+
+-   **Per GitHub sign-in:** the GitHub account's numeric id and login, and the GitHub App's user access and refresh token with their expiry times, both tokens AES-256-GCM-encrypted under `NERA_MCP_TOKEN_KEY`. The row is deleted once no authorization code or token of ours names it any more, at most 30 days after the sign-in was last used (the lifetime of our refresh token).
+-   **Our tokens:** SHA-256 hashes only, never the token, each with its grant id, client id, the GitHub account id, scopes and resource. Access tokens live 1 hour, refresh tokens 30 days, authorization codes 10 minutes.
+-   **Started sign-ins:** the client's request (client id, redirect URI, PKCE challenge, state, scopes) and a hash of the consent cookie, for 10 minutes.
+-   **Used codes and rotated refresh tokens:** their hash, grant id and client id, until they would have expired anyway, so a replay is recognised.
+-   **Registered clients:** what an application sends when it registers itself (name, redirect URIs, grant types), its secret encrypted if it has one. These rows describe applications, not users, and are kept: there is no deregistration endpoint.
+
+Expired rows and unused sign-ins are deleted when the server starts and every hour while it runs. Each backup (above) holds the database as it was that day, so with seven daily copies a deleted sign-in is gone from the last copy seven days later.
+
+Elsewhere, and only for a while:
+
+-   **In the browser:** the consent cookie `__Host-nera-consent` (HttpOnly, Secure), for 10 minutes at most.
+-   **In memory:** the `/mcp` rate limit counts requests per GitHub account id for one minute; the OAuth endpoints' limits count per client address. Nothing of it is written to disk, and a restart forgets it.
+-   **On disk during a call:** the hosted `validate` unpacks the site's repository and its theme into a temporary folder and removes it when the call ends, whatever happened. The other site tools read and write the repository through GitHub's API and keep nothing of it.
+-   **On stderr:** failures, with a GitHub account id, a client id or a grant id at most; never a token, a code, the key, the client secret or a GitHub login. How long the log is kept is the operator's choice. The server writes no access log of its own; the proxy's (see "Behind nginx") is the operator's too.
+
+Never stored: the content of a site beyond the call that reads or writes it, GitHub passwords (users sign in at GitHub itself), any of our tokens or codes in plain text, and client addresses in the database.
 
 ## License
 

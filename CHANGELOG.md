@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.7.0] - 2026-12-10
 
+### Added
+
+-   Hosted mode: the consent page links the operator's imprint, privacy policy and terms of use in a footer, from the optional environment variables `NERA_MCP_IMPRINT_URL`, `NERA_MCP_PRIVACY_URL` and `NERA_MCP_TERMS_URL`. Only the ones set are shown, and no footer when none is. A value that is not an `https:` URL stops the server at start with a message naming the variable. `createHostedApp()` takes them as the optional `legal: { imprint, privacy, terms }` and refuses one that is not `https:`.
+-   README: "Data the hosted service keeps" lists what the hosted mode stores, for how long, and what it never stores, as the source for a hosted service's privacy policy; the operator table names the three new variables.
+
 ### Changed
 
 -   Hosted mode: a GitHub sign-in (the login and its encrypted GitHub tokens) is deleted once no authorization code or token of ours names it any more, so it is kept at most as long as the grant's last refresh token (30 days after the last use). The purge of expired rows and unused sign-ins now runs every hour while the server runs, not only when it starts.

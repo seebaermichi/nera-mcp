@@ -29,6 +29,7 @@ let server
 let issuer
 let logs
 let repos
+let github
 
 beforeEach(async () => {
     clock = Date.now()
@@ -37,7 +38,7 @@ beforeEach(async () => {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
     issuer = `http://127.0.0.1:${server.address().port}`
     store = createStore({ file: ':memory:', key: KEY, now })
-    const github = createGitHubClient({
+    github = createGitHubClient({
         clientId: 'Iv1.nera',
         clientSecret: 'app-secret',
         redirectUri: `${issuer}${GITHUB_CALLBACK_PATH}`,
@@ -270,6 +271,85 @@ describe('registration and sign-in', () => {
     it('refuses a consent POST whose form token is not this browser\'s cookie', async () => {
         const response = await postForm(CONSENT_PATH, { state: 'any', csrf_token: 'forged', decision: 'approve' }, { Cookie: `${CONSENT_COOKIE}=victim` })
         expect(response.status).toBe(403)
+    })
+})
+
+describe('legal links on the consent page', () => {
+    const LEGAL = {
+        imprint: 'https://nera-pro.app/imprint',
+        privacy: 'https://nera-pro.app/mcp/privacy',
+        terms: 'https://nera-pro.app/mcp/terms',
+    }
+
+    /**
+     * The consent page of a second app with `legal`, on the same issuer, store
+     * and GitHub client; returns its HTML and its CSP header.
+     */
+    async function consentPageWith(legal) {
+        const other = createServer(createHostedApp({ issuer, store, github, legal }).app)
+        await new Promise((resolve) => other.listen(0, '127.0.0.1', resolve))
+        try {
+            const client = await register()
+            const query = new URL(authorizeUrl(client.client_id, pkce().challenge)).search
+            const page = await fetch(`http://127.0.0.1:${other.address().port}/authorize${query}`, { redirect: 'manual' })
+            expect(page.status).toBe(200)
+            return { html: await page.text(), csp: page.headers.get('content-security-policy') }
+        } finally {
+            other.closeAllConnections()
+            await new Promise((resolve) => other.close(resolve))
+        }
+    }
+
+    /** The links of the page's footer, as [href, label]. */
+    function footerLinks(html) {
+        const footer = /<footer>([\s\S]*?)<\/footer>/.exec(html)?.[1] ?? ''
+        return [...footer.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((match) => [match[1], match[2]])
+    }
+
+    it('refuses a legal page that is not an https URL', () => {
+        for (const bad of ['javascript:alert(1)', 'http://nera-pro.app/imprint', 'imprint']) {
+            expect(() => createHostedApp({ issuer, store, github, legal: { imprint: bad } })).toThrow('The legal page "imprint" must be an https URL.')
+        }
+    })
+
+    it('shows no footer when no legal page is configured', async () => {
+        const page = await fetch(authorizeUrl((await register()).client_id, pkce().challenge), { redirect: 'manual' })
+        expect(await page.text()).not.toContain('<footer')
+        expect((await consentPageWith({})).html).not.toContain('<footer')
+    })
+
+    it('links imprint, privacy policy and terms of use in that order', async () => {
+        const { html } = await consentPageWith(LEGAL)
+        expect(footerLinks(html)).toEqual([
+            [LEGAL.imprint, 'Imprint'],
+            [LEGAL.privacy, 'Privacy'],
+            [LEGAL.terms, 'Terms of use'],
+        ])
+        // the footer comes after the form, so Approve and Deny stay first
+        expect(html.indexOf('<footer>')).toBeGreaterThan(html.indexOf('</form>'))
+        expect(html).toContain('value="approve"')
+        expect(html).toContain('value="deny"')
+    })
+
+    it('links only the pages that are set', async () => {
+        const { html } = await consentPageWith({ privacy: LEGAL.privacy })
+        expect(footerLinks(html)).toEqual([[LEGAL.privacy, 'Privacy']])
+    })
+
+    it('escapes the URLs', async () => {
+        const { html } = await consentPageWith({ imprint: 'https://example.org/a?x=1&y="><script>alert(1)</script>' })
+        expect(html).not.toContain('<script>')
+        expect(footerLinks(html)).toEqual([['https://example.org/a?x=1&amp;y=&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;', 'Imprint']])
+    })
+
+    it('keeps a CSP whose style hash matches the page\'s one style block', async () => {
+        const { html, csp } = await consentPageWith(LEGAL)
+        const styles = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)]
+        expect(styles).toHaveLength(1)
+        const hash = createHash('sha256').update(styles[0][1]).digest('base64')
+        expect(csp).toContain(`style-src 'sha256-${hash}'`)
+        expect(csp).toContain('default-src \'none\'')
+        expect(html).not.toMatch(/ style="/)
     })
 })
 

@@ -65,6 +65,23 @@ function issuerUrl(issuer) {
 }
 
 /**
+ * Checks the legal pages' URLs a caller passes (the bin's come checked from
+ * `readHostedConfig`): they end up in the consent page's links, so only
+ * `https:` is accepted, never `javascript:` or plain http.
+ *
+ * @param {Record<string, string|undefined>} legal
+ * @returns {Record<string, string|undefined>} `legal`
+ */
+function checkLegal(legal) {
+    for (const [key, value] of Object.entries(legal)) {
+        if (value && URL.parse(value)?.protocol !== 'https:') {
+            throw new Error(`The legal page "${key}" must be an https URL.`)
+        }
+    }
+    return legal
+}
+
+/**
  * Builds the hosted app. It does not listen: the bin (or a test) hands it to
  * an HTTP server.
  *
@@ -78,15 +95,16 @@ function issuerUrl(issuer) {
  * @param {(message: string) => void} [options.log] where failures are reported (never with a token in them)
  * @param {boolean|number|string} [options.trustProxy] Express's `trust proxy`, so the rate limits see the client's address behind a proxy
  * @param {{limit: number, windowMs: number}} [options.mcpRateLimit] requests per signed-in user and window on `/mcp`; tests pass a small one
+ * @param {{ imprint?: string, privacy?: string, terms?: string }} [options.legal] the operator's legal pages (https URLs), linked on the consent page
  * @returns {{ app: import('express').Express, provider: ReturnType<typeof createProvider> }}
  */
 export function createHostedApp({
     issuer, store, github, fetch = globalThis.fetch, createRepo, now, log = () => {}, trustProxy = false,
-    mcpRateLimit = MCP_RATE_LIMIT,
+    mcpRateLimit = MCP_RATE_LIMIT, legal = {},
 }) {
     const base = issuerUrl(issuer)
     const resource = new URL(MCP_PATH, base)
-    const provider = createProvider({ store, github, resource, now, log })
+    const provider = createProvider({ store, github, resource, now, log, legal: checkLegal(legal) })
 
     const app = express()
     app.disable('x-powered-by')
