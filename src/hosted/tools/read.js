@@ -223,7 +223,7 @@ export function registerHostedReadTools(server, { repos }) {
 
     server.registerTool('list_sites', {
         title: 'List Nera sites',
-        description: 'Lists the Nera static sites you can edit: your GitHub repositories that the Nera Static GitHub App can reach and whose package.json depends on @nera-static/nera. A site\'s pages are Markdown files in pages/, rendered through Pug layouts into plain HTML. Call this first to find the `site` value (owner/name) every other tool takes. A repository missing here needs the GitHub App granted access to it.',
+        description: 'Lists the Nera static sites you can edit: your GitHub repositories that the Nera Static GitHub App can reach and whose package.json depends on @nera-static/nera. A site\'s pages are Markdown files in pages/, rendered through Pug layouts into plain HTML. Call this first to find the `site` value (owner/name) every other tool takes. A repository missing here needs the GitHub App granted access to it; when the user has no site yet, create_site makes one.',
         inputSchema: {},
         annotations: { readOnlyHint: true },
     }, hostedTool(async () => {
@@ -238,7 +238,8 @@ export function registerHostedReadTools(server, { repos }) {
         const text = sites.length
             ? `Found ${sites.length} Nera site(s): ${sites.map((s) => s.site).join(', ')}. Call get_site for one of them.`
             : `None of the ${reachable.length} repositories the Nera Static GitHub App can reach is a Nera site. ` +
-                'Grant the App access to your site\'s repository in your GitHub settings.'
+                'To start a new site, call create_site (list_starters shows the starter kits). For a site the ' +
+                'user already has, grant the App access to its repository in the GitHub settings.'
         return ok({ sites }, text)
     }))
 

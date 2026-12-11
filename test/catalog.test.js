@@ -147,6 +147,19 @@ describe('list_themes', () => {
     })
 })
 
+describe('the local wording', () => {
+    it('keeps create_site\'s `theme` and add_plugin, which the hosted wording drops', async () => {
+        const { tools } = await mcp.client.listTools()
+        const description = (name) => tools.find((t) => t.name === name).description
+        expect(description('list_starters')).toMatch(/Without a network connection it lists the official starters only\.$/)
+        expect(description('list_themes')).toMatch(/pass the chosen entry's `name` as `theme`\.$/)
+        expect(description('list_plugins')).toMatch(/installed with add_plugin by their `name`\.$/)
+        expect(textOf(await mcp.call('list_starters'))).toMatch(/\. Pass `name` as `starter` to create_site; for an entry with `variants`/)
+        expect(textOf(await mcp.call('list_themes'))).toMatch(/\. Pass `name` as `theme` to create_site\.$/)
+        expect(textOf(await mcp.call('list_plugins'))).toMatch(/\. Pass `name` of an official plugin to add_plugin\.$/)
+    })
+})
+
 describe('registry failures', () => {
     it('lists the official starters bundled with the CLI when the registry cannot be reached', async () => {
         answer = async () => { throw new Error('getaddrinfo ENOTFOUND registry.npmjs.org') }

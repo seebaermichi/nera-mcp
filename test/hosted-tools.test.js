@@ -98,8 +98,6 @@ describe('resources and prompts', () => {
     })
 
     it('offers add_page and put_site_online, worded for write_page, validate and publish', async () => {
-        const { prompts } = await session.client.listPrompts()
-        expect(prompts.map((prompt) => prompt.name).sort()).toEqual(['add_page', 'put_site_online'])
         for (const name of ['add_page', 'put_site_online']) {
             const { messages } = await session.client.getPrompt({ name, arguments: { site: SITE } })
             const text = messages[0].content.text
@@ -111,6 +109,81 @@ describe('resources and prompts', () => {
         const { messages } = await session.client.getPrompt({ name: 'add_page', arguments: {} })
         expect(messages[0].content.text).toMatch(/write_page[\s\S]*validate[\s\S]*publish/)
         expect(messages[0].content.text).toContain('Call list_sites')
+    })
+
+    it('offers the four prompts, each naming only tools and prompts this server has', async () => {
+        const { prompts } = await session.client.listPrompts()
+        const promptNames = prompts.map((prompt) => prompt.name).sort()
+        expect(promptNames).toEqual(['add_page', 'new_blog', 'new_business_website', 'put_site_online'])
+        const { tools } = await session.client.listTools()
+        const known = new Set([...tools.map((tool) => tool.name), ...promptNames])
+        for (const prompt of prompts) {
+            const args = Object.fromEntries(prompt.arguments.map((argument) => [argument.name, 'octo/site']))
+            for (const given of [{}, args]) {
+                const { messages } = await session.client.getPrompt({ name: prompt.name, arguments: given })
+                const named = messages[0].content.text.match(/\b[a-z]+(?:_[a-z]+)+\b/g)
+                expect(named.filter((word) => !known.has(word))).toEqual([])
+            }
+        }
+    })
+
+    it('words new_business_website and new_blog for create_site, write_page, validate and publish', async () => {
+        const { prompts } = await session.client.listPrompts()
+        const argumentsOf = (name) => prompts
+            .find((prompt) => prompt.name === name).arguments.map((argument) => argument.name)
+        expect(argumentsOf('new_business_website')).toEqual(['business', 'name'])
+        expect(argumentsOf('new_blog')).toEqual(['topic', 'name'])
+        const { tools } = await session.client.listTools()
+        const createSiteInputs = Object.keys(tools.find((tool) => tool.name === 'create_site').inputSchema.properties)
+        for (const [name, subject, starter] of [['new_business_website', 'business', 'business'], ['new_blog', 'topic', 'blog']]) {
+            const { messages } = await session.client.getPrompt({ name, arguments: { [subject]: 'a bakery', name: 'my-bakery' } })
+            const text = messages[0].content.text
+            expect(text).toContain('a bakery')
+            expect(text).toContain('`my-bakery` as `name`')
+            expect(text).toContain(`\`${starter}\` starter`)
+            const steps = text.slice(text.indexOf('Steps:'))
+            const order = ['list_sites', 'list_starters', 'create_site', 'get_site', 'write_page', 'Call validate', 'call publish']
+                .map((word) => steps.indexOf(word))
+            expect(order).not.toContain(-1)
+            expect(order).toEqual([...order].sort((a, b) => a - b))
+            expect(text).toMatch(/nera-draft/)
+            expect(text).toMatch(/GitHub Pages/)
+            // ABOUT_NERA calls a site "a folder of Markdown pages"; what must not appear is a folder to name or pass
+            expect(text).not.toMatch(/\bbuild\b|\btheme\b|folder name|\nFolder:|`folder`|Netlify|nera:\/\/site/i)
+            // every input the prompt tells the model to pass is one create_site takes
+            const passed = [...text.matchAll(/as `([a-z]+)`/g)].map((match) => match[1])
+            expect(passed).toEqual(expect.arrayContaining(['name', 'title', 'lang']))
+            expect(passed.filter((input) => !createSiteInputs.includes(input))).toEqual([])
+            const unnamed = await session.client.getPrompt({ name, arguments: {} })
+            expect(unnamed.messages[0].content.text).toMatch(/Ask me for a short lowercase name[\s\S]*create_site/)
+        }
+        const business = await session.client.getPrompt({ name: 'new_business_website', arguments: {} })
+        expect(business.messages[0].content.text).toMatch(/`variants`[\s\S]*`variant`/)
+        const blog = await session.client.getPrompt({ name: 'new_blog', arguments: {} })
+        expect(blog.messages[0].content.text).not.toMatch(/variant/)
+    })
+
+    it('words the catalog tools for the hosted create_site: official starters, no theme, no add_plugin', async () => {
+        const objects = [{ package: { name: '@nera-static/theme-blog', version: '2.0.0', description: 'Plain' } }]
+        const fetch = async () => ({ ok: true, status: 200, json: async () => ({ objects }) })
+        const client = await connectBare({ fetch })
+        const { tools } = await client.listTools()
+        const description = (name) => tools.find((tool) => tool.name === name).description
+        expect(description('list_starters')).toMatch(/official starters only[\s\S]*`variants`[\s\S]*`variant`/)
+        expect(description('list_themes')).toMatch(/create_site here takes no theme/)
+        expect(description('list_themes')).not.toMatch(/`theme`/)
+        expect(description('list_plugins')).not.toMatch(/add_plugin/)
+        const themes = await client.callTool({ name: 'list_themes', arguments: {} })
+        expect(themes.structuredContent.themes.map((item) => item.name)).toEqual(['blog'])
+        expect(textOf(themes)).toMatch(/Found 1 themes: blog\. create_site takes no theme here/)
+        expect(textOf(themes)).not.toMatch(/`theme`/)
+        const plugins = await client.callTool({ name: 'list_plugins', arguments: {} })
+        expect(textOf(plugins)).not.toMatch(/add_plugin/)
+        await client.close()
+        // the signed-in server's registry is unreachable, so the bundled official starters answer
+        const starters = await session.call('list_starters')
+        expect(textOf(starters))
+            .toMatch(/official starter \(`official: true`\) as `starter` to create_site[\s\S]*`variant`/)
     })
 })
 
@@ -136,7 +209,7 @@ describe('list_sites', () => {
         github.addRepo('octo/notes', { 'README.md': '# Notes\n' })
         const result = await session.call('list_sites')
         expect(result.structuredContent.sites).toEqual([])
-        expect(textOf(result)).toMatch(/None of the 1 repositories .* Grant the App access/)
+        expect(textOf(result)).toMatch(/None of the 1 repositories .* call create_site .* grant the App access/)
     })
 })
 
