@@ -71,6 +71,7 @@ describe('repoPath', () => {
 describe('repoName', () => {
     it('accepts owner/name', () => {
         expect(repoName('octo/my-site.github.io')).toBe('octo/my-site.github.io')
+        expect(repoName('octo/.github')).toBe('octo/.github')
     })
 
     it.each(['octo', 'octo/site/extra', 'octo/..', 'octo/.git', '../site', 'octo/si te', ''])('refuses %j', (site) => {

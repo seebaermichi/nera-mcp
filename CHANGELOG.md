@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 -   Hosted mode: every tool states `readOnlyHint`, `destructiveHint` and `openWorldHint` as explicit booleans next to its `title`, as Anthropic's and OpenAI's connector directories check them. `list_sites`, `get_site`, `read_page`, `read_file`, `validate` and `preview` are read-only; `write_page`, `write_file` and `delete_page` are destructive (they overwrite or delete a file on the draft); `create_site` is not destructive (it refuses an existing name) but open-world (it makes a public repository and site); `publish` is destructive and open-world (it replaces the live site). Clients that honour `destructiveHint` now ask for confirmation before each `write_page` and `write_file`, as they already did for `delete_page`.
 -   `list_starters`, `list_themes` and `list_plugins` also state `destructiveHint: false`, on the local server too.
 
+### Fixed
+
+-   Hosted mode: `list_sites` and every other site tool failed with "is not a GitHub repository name" as soon as the Nera Static GitHub App could reach a repository whose name starts with a dot, such as `.github` (an installation on "All repositories" of an account that has one). Only `.`, `..` and `.git` are refused as a name now.
+
 ## [1.10.0] - 2026-12-11
 
 ### Added

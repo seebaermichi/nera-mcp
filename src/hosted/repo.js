@@ -31,6 +31,8 @@ const FILE_MODE = '100644'
 const EXECUTABLE_MODE = '100755'
 /** `owner/name` as GitHub allows them: no slashes, dots or spaces where they could leave the API path. */
 const REPO_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/
+/** Names the pattern lets through that are no repository: the two path segments and git's own folder. A name such as `.github` is one. */
+const NOT_A_REPO = new Set(['.', '..', '.git'])
 
 /**
  * Reads a response body of at most `maxBytes`: a larger `content-length` is
@@ -101,7 +103,7 @@ export function repoPath(input, label = 'path') {
  * @throws {ToolError}
  */
 export function repoName(site) {
-    if (typeof site !== 'string' || !REPO_NAME.test(site) || site.split('/')[1].startsWith('.')) {
+    if (typeof site !== 'string' || !REPO_NAME.test(site) || NOT_A_REPO.has(site.split('/')[1])) {
         throw new ToolError(`"${site}" is not a GitHub repository name. Give the site as owner/name, e.g. ` +
             'octo/my-site — list_sites lists the ones you can edit.')
     }

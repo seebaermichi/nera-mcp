@@ -230,6 +230,13 @@ describe('list_sites', () => {
         expect(session.tokenRequests).toEqual([USER])
     })
 
+    it('lists the sites of an account that also has a repository named .github', async () => {
+        github.addRepo('octo/.github', { 'profile/README.md': '# Octo\n' })
+        const result = await session.call('list_sites')
+        expect(result.isError).toBeFalsy()
+        expect(result.structuredContent.sites.map((site) => site.site)).toEqual(['octo/site'])
+    })
+
     it('says how to grant access when no reachable repository is a Nera site', async () => {
         github.repos.clear()
         github.installations.length = 0
