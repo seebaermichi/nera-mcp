@@ -5,9 +5,12 @@
 // draft into `main` (one push, so one deploy), downloads a tarball for
 // `validate` and reads the deploy workflow's runs and the GitHub Pages
 // address for `publish` and `preview`. It is GitHub plumbing, not Nera logic;
-// the page rules live in src/pages.js. Every call goes through the injected
-// `fetch`, so tests never touch the network, and no message it builds can
-// carry the token.
+// the page rules live in src/pages.js. For `create_site` it commits a whole
+// file set as one commit (`commitFiles`), renames a branch, and lends its
+// requests to the CLI's GitHub functions (`api`). Every call goes through the
+// injected `fetch`, so tests never touch the network, and no message it
+// builds can carry the token.
+import { isUtf8 } from 'node:buffer'
 import { byString } from '@nera-static/plugin-utils/sort'
 import { ToolError } from '../results.js'
 import { GitHubError } from './github.js'
@@ -138,8 +141,23 @@ function apiPath(path) {
 export function createRepoClient({ token, fetch = globalThis.fetch, apiUrl = 'https://api.github.com' }) {
     if (!token) throw new Error('The repository client needs the user\'s GitHub token.')
 
+    const apiOrigin = new URL(apiUrl).origin
+
     /** Removes the token from a text that came from elsewhere (an error of `fetch`). */
     const redact = (text) => String(text).split(token).join('[token]')
+
+    /**
+     * Why GitHub refused a request, from its answer: the `message` and, in
+     * brackets, each entry of `errors` (a 422 says there what is wrong, e.g.
+     * "name already exists on this account"). Without the token.
+     */
+    function refusal(failed, status) {
+        const reasons = (Array.isArray(failed?.errors) ? failed.errors : [])
+            .map((entry) => (typeof entry === 'string' ? entry : entry?.message))
+            .filter((reason) => typeof reason === 'string' && reason !== '')
+        const parts = [failed?.message || `HTTP ${status}`, ...reasons.map((reason) => `(${reason})`)]
+        return redact(parts.join(' '))
+    }
 
     /**
      * Calls the REST API.
@@ -153,9 +171,14 @@ export function createRepoClient({ token, fetch = globalThis.fetch, apiUrl = 'ht
      * @returns {Promise<{status: number, body: any, response: Response}>}
      */
     async function request(method, pathname, { body, accept = [], raw = false } = {}) {
+        const url = new URL(pathname, apiUrl)
+        // `//host/…` or `/\host/…` would resolve to another server and take the token there.
+        if (url.origin !== apiOrigin) {
+            throw new GitHubError(`The path of ${method} ${redact(pathname)} leaves the GitHub API.`)
+        }
         let response
         try {
-            response = await fetch(new URL(pathname, apiUrl), {
+            response = await fetch(url, {
                 method,
                 headers: {
                     Accept: 'application/vnd.github+json',
@@ -175,9 +198,11 @@ export function createRepoClient({ token, fetch = globalThis.fetch, apiUrl = 'ht
             return { status: response.status, body: parsed, response }
         }
         const failed = await response.json().catch(() => ({}))
-        const reason = failed?.message ? redact(failed.message) : `HTTP ${response.status}`
-        throw new GitHubError(`GitHub refused ${method} ${pathname.split('?')[0]}: ${reason}`, { status: response.status })
+        throw new GitHubError(`GitHub refused ${method} ${pathname.split('?')[0]}: ${refusal(failed, response.status)}`, { status: response.status })
     }
+
+    /** One method of `api`: GitHub's parsed JSON, or a rejection as `request` throws it. */
+    const apiCall = (method) => async (pathname, body) => (await request(method, pathname, { body })).body
 
     /** All pages of a paginated listing, `key` being the array in each answer. */
     async function paginate(pathname, key) {
@@ -237,7 +262,42 @@ export function createRepoClient({ token, fetch = globalThis.fetch, apiUrl = 'ht
         return commit.sha
     }
 
+    /**
+     * The tree entry of one file of `commitFiles`. Text goes inline (`content`,
+     * which GitHub reads as UTF-8), so a site's many small files cost no
+     * request each; anything that is not exactly UTF-8 text — a picture, a
+     * font, a file with a NUL byte — and an empty file become a blob first,
+     * so their bytes arrive unchanged.
+     */
+    async function treeEntry(repo, path, bytes) {
+        const entry = { path, mode: FILE_MODE, type: 'blob' }
+        if (bytes.length > 0 && isUtf8(bytes) && !bytes.includes(0)) {
+            return { ...entry, content: bytes.toString('utf8') }
+        }
+        const { body } = await request('POST', `${repoUrl(repo)}/git/blobs`, {
+            body: { content: bytes.toString('base64'), encoding: 'base64' },
+        })
+        return { ...entry, sha: body.sha }
+    }
+
     return {
+        /**
+         * The requests of this client for the GitHub functions of
+         * `@nera-static/nera` (`createRepository`, `enablePages`), passed as
+         * their `client`: `get(path)`, `post(path, body)` and
+         * `put(path, body)` resolve GitHub's parsed JSON (null for an empty
+         * answer) and reject with a `GitHubError` whose `status` is GitHub's
+         * HTTP status (undefined when GitHub could not be reached) and whose
+         * `message` holds GitHub's reasons, never the token. `path` is from
+         * the API root, e.g. `/user/repos`; one that leads to another server
+         * is refused before any request.
+         */
+        api: {
+            get: (pathname) => apiCall('GET')(pathname),
+            post: apiCall('POST'),
+            put: apiCall('PUT'),
+        },
+
         /**
          * The repositories the GitHub App can reach with the user's token,
          * across all its installations, each once.
@@ -427,6 +487,66 @@ export function createRepoClient({ token, fetch = globalThis.fetch, apiUrl = 'ht
         },
 
         deleteDraft,
+
+        /**
+         * Commits a whole file set to `branch` as one commit whose tree holds
+         * exactly `files` — nothing of the branch's earlier files stays, as
+         * for a new site on a repository GitHub just initialised. The
+         * commit's parent is the branch's head, and the branch is moved
+         * without force: when it moved in the meantime, nothing is
+         * overwritten and the call rejects. Every file is a regular file
+         * (`100644`).
+         *
+         * @param {string} repo `owner/name`
+         * @param {string} branch an existing branch
+         * @param {Array<{path: string, content: string|Buffer}>} files each `path` checked with `repoPath`, no path twice; `content` a text or the file's bytes
+         * @param {string} message the commit message
+         * @returns {Promise<{sha: string}>} the new commit
+         * @throws {ToolError} for an empty set, a bad or doubled path or an empty message, before any request
+         * @throws {GitHubError} when the branch does not exist (`status` 404) or moved while committing (`code` `conflict`)
+         */
+        async commitFiles(repo, branch, files, message) {
+            repoName(repo)
+            commitMessage(message)
+            if (!Array.isArray(files) || files.length === 0) {
+                throw new ToolError('There are no files to commit.')
+            }
+            const contents = new Map()
+            for (const { path, content } of files) {
+                const file = repoPath(path)
+                if (contents.has(file)) throw new ToolError(`The path "${file}" is in the files to commit twice.`)
+                contents.set(file, Buffer.from(content))
+            }
+            const head = await branchHead(repo, branch)
+            if (!head) {
+                throw new GitHubError(`The branch ${branch} of ${repo} does not exist.`, { status: 404 })
+            }
+            const entries = []
+            // One blob after the other: GitHub asks for no concurrent writes.
+            for (const [file, bytes] of contents) entries.push(await treeEntry(repo, file, bytes))
+            const { body: tree } = await request('POST', `${repoUrl(repo)}/git/trees`, { body: { tree: entries } })
+            const { body: commit } = await request('POST', `${repoUrl(repo)}/git/commits`, {
+                body: { message, tree: tree.sha, parents: [head] },
+            })
+            if (!(await moveBranch(repo, branch, commit.sha))) {
+                throw new GitHubError(`The branch ${branch} of ${repo} changed while committing ${contents.size} files. Nothing was overwritten.`, { code: 'conflict', status: 422 })
+            }
+            return { sha: commit.sha }
+        },
+
+        /**
+         * Renames a branch; a default branch stays the default under its new
+         * name.
+         *
+         * @param {string} repo `owner/name`
+         * @param {string} from the branch as it is called now
+         * @param {string} to its new name
+         * @returns {Promise<void>}
+         * @throws {GitHubError} when `from` does not exist (`status` 404) or `to` already does (422)
+         */
+        async renameBranch(repo, from, to) {
+            await request('POST', `${repoUrl(repo)}/branches/${apiPath(from)}/rename`, { body: { new_name: to } })
+        },
 
         /**
          * The newest run of a workflow on `main`, null when there is none or

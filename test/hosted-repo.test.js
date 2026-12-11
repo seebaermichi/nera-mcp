@@ -1,3 +1,4 @@
+import { createRepository, enablePages } from '@nera-static/nera'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { GitHubError } from '../src/hosted/github.js'
 import { BASE_BRANCH, createRepoClient, DRAFT_BRANCH, repoName, repoPath } from '../src/hosted/repo.js'
@@ -335,6 +336,210 @@ describe('mergeDraft', () => {
 
     it('returns null when there is no draft', async () => {
         expect(await client.mergeDraft(SITE, 'Publish')).toBeNull()
+    })
+})
+
+describe('commitFiles', () => {
+    /** A JPEG's first bytes: not UTF-8. */
+    const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01])
+    /** Valid UTF-8 by its bytes, but with a NUL: not text. */
+    const NUL = Buffer.from([0x61, 0x00, 0x62])
+    const SET = [
+        { path: 'package.json', content: '{"name":"new-site"}\n' },
+        { path: 'pages/index.md', content: Buffer.from('---\nlayout: pages/default.pug\n---\n\n# Grüße ✓\n') },
+        { path: 'config/windows.yaml', content: Buffer.from('﻿name: Site\r\n') },
+        { path: 'assets/images/photo.jpg', content: JPEG },
+        { path: 'assets/data.bin', content: NUL },
+        { path: 'assets/.gitkeep', content: Buffer.alloc(0) },
+    ]
+    const posts = (suffix) => github.requests.filter(({ method, path }) => method === 'POST' && path.endsWith(suffix))
+
+    it('commits text and binary files byte for byte in one commit on the branch head', async () => {
+        const before = github.repos.get(SITE).refs.get(BASE_BRANCH)
+        const { sha } = await client.commitFiles(SITE, BASE_BRANCH, SET, 'Add the site')
+        expect(github.repos.get(SITE).refs.get(BASE_BRANCH)).toBe(sha)
+        expect(github.commit(SITE, BASE_BRANCH)).toMatchObject({ parents: [before], message: 'Add the site' })
+        for (const { path, content } of SET) {
+            expect(github.bytes(SITE, BASE_BRANCH, path).equals(Buffer.from(content)), path).toBe(true)
+            expect(github.mode(SITE, BASE_BRANCH, path)).toBe('100644')
+        }
+        expect(posts('/git/commits')).toHaveLength(1)
+    })
+
+    it('leaves nothing of the earlier tree: no base_tree, one tree request', async () => {
+        await client.commitFiles(SITE, BASE_BRANCH, SET, 'Add the site')
+        expect(Object.keys(github.files(SITE, BASE_BRANCH)).sort()).toEqual(SET.map(({ path }) => path).sort())
+        const [tree] = posts('/git/trees')
+        expect(posts('/git/trees')).toHaveLength(1)
+        expect(tree.body).not.toHaveProperty('base_tree')
+    })
+
+    it('sends text inline and everything else as a blob, never a picture as text', async () => {
+        await client.commitFiles(SITE, BASE_BRANCH, SET, 'Add the site')
+        const entries = Object.fromEntries(posts('/git/trees')[0].body.tree.map((entry) => [entry.path, entry]))
+        for (const path of ['package.json', 'pages/index.md', 'config/windows.yaml']) {
+            expect(entries[path], path).toHaveProperty('content')
+            expect(entries[path], path).not.toHaveProperty('sha')
+        }
+        for (const path of ['assets/images/photo.jpg', 'assets/data.bin', 'assets/.gitkeep']) {
+            expect(entries[path], path).toHaveProperty('sha')
+            expect(entries[path], path).not.toHaveProperty('content')
+        }
+        expect(posts('/git/blobs').map(({ body }) => body)).toEqual([
+            { content: JPEG.toString('base64'), encoding: 'base64' },
+            { content: NUL.toString('base64'), encoding: 'base64' },
+            { content: '', encoding: 'base64' },
+        ])
+    })
+
+    it('rejects when the branch moved, without forcing and without the token', async () => {
+        const ref = `/repos/${SITE}/git/refs/heads/${BASE_BRANCH}`
+        let theirs
+        interceptFirst(1, 'PATCH', ref, () => {
+            theirs = github.pushFile(SITE, BASE_BRANCH, 'pages/theirs.md', 'theirs\n')
+            return undefined // the fake now answers 422: not a fast-forward
+        })
+        const error = await rejection(client.commitFiles(SITE, BASE_BRANCH, SET, 'Add the site'))
+        expect(error).toBeInstanceOf(GitHubError)
+        expect(error).toMatchObject({ code: 'conflict', status: 422 })
+        expect(error.message).toBe(`The branch main of ${SITE} changed while committing 6 files. ` +
+            'Nothing was overwritten.')
+        expect(error.message).not.toContain(github.token)
+        expect(github.repos.get(SITE).refs.get(BASE_BRANCH)).toBe(theirs)
+        const moves = github.requests.filter(({ method, path }) => method === 'PATCH' && path === ref)
+        expect(moves.map(({ body }) => body.force)).toEqual([false])
+    })
+
+    it('reports a branch that does not exist', async () => {
+        const error = await rejection(client.commitFiles(SITE, 'trunk', SET, 'Add the site'))
+        expect(error).toBeInstanceOf(GitHubError)
+        expect(error).toMatchObject({ status: 404 })
+        expect(error.message).toBe(`The branch trunk of ${SITE} does not exist.`)
+        expect(posts('/git/blobs')).toHaveLength(0)
+    })
+
+    it.each([
+        ['a path with ..', [{ path: 'pages/../../x.md', content: 'x' }], 'm', /"\." or "\.\." segments/],
+        ['a later path with ..', [...SET, { path: '../x.md', content: 'x' }], 'm', /"\." or "\.\." segments/],
+        ['an absolute path', [{ path: '/etc/passwd', content: 'x' }], 'm', /is absolute/],
+        ['a path twice', [...SET, { path: 'package.json', content: '{}' }], 'm', /"package\.json" is in the files to commit twice/],
+        ['no files', [], 'm', /no files to commit/],
+        ['an empty message', SET, ' ', /commit message is empty/],
+    ])('refuses %s before any request', async (_, files, message, expected) => {
+        github.requests.length = 0
+        const error = await rejection(client.commitFiles(SITE, BASE_BRANCH, files, message))
+        expect(error).toBeInstanceOf(ToolError)
+        expect(error.message).toMatch(expected)
+        expect(github.requests).toHaveLength(0)
+    })
+
+    it('refuses a repository name that is none before any request', async () => {
+        github.requests.length = 0
+        await expect(client.commitFiles('octo/../x', BASE_BRANCH, SET, 'm')).rejects.toThrow(ToolError)
+        expect(github.requests).toHaveLength(0)
+    })
+})
+
+describe('renameBranch', () => {
+    it('renames a branch, and the default branch stays the default', async () => {
+        github.addRepo('octo/old', { 'README.md': '# Old\n' }, { defaultBranch: 'master' })
+        const head = await client.branchHead('octo/old', 'master')
+        await client.renameBranch('octo/old', 'master', BASE_BRANCH)
+        expect(await client.branchHead('octo/old', BASE_BRANCH)).toBe(head)
+        expect(await client.branchHead('octo/old', 'master')).toBeNull()
+        expect((await client.listRepos()).find(({ site }) => site === 'octo/old').defaultBranch).toBe(BASE_BRANCH)
+        expect(github.requests.find(({ method }) => method === 'POST')).toMatchObject({ path: '/repos/octo/old/branches/master/rename', body: { new_name: 'main' } })
+    })
+
+    it('rejects with GitHub\'s status for a missing branch and a taken name', async () => {
+        expect(await rejection(client.renameBranch(SITE, 'trunk', 'other'))).toMatchObject({ name: 'GitHubError', status: 404 })
+        await client.ensureDraft(SITE)
+        const taken = await rejection(client.renameBranch(SITE, DRAFT_BRANCH, BASE_BRANCH))
+        expect(taken).toMatchObject({ name: 'GitHubError', status: 422 })
+        expect(taken.message).toMatch(/A branch named 'main' already exists/)
+    })
+})
+
+describe('api', () => {
+    it('resolves GitHub\'s parsed JSON for get, post and put, null for an empty answer', async () => {
+        const created = await client.api.post('/user/repos', { name: 'new-site', private: false, auto_init: true })
+        expect(created).toMatchObject({ full_name: 'octo/new-site', default_branch: 'main', private: false })
+        expect(await client.api.post('/repos/octo/new-site/pages', { build_type: 'legacy' })).toMatchObject({ html_url: 'https://octo.github.io/new-site/' })
+        expect(await client.api.put('/repos/octo/new-site/pages', { build_type: 'workflow' })).toBeNull()
+        expect(await client.api.get('/repos/octo/new-site/pages')).toMatchObject({ build_type: 'workflow' })
+        expect(github.requests.every(({ headers }) => headers.Authorization === `Bearer ${github.token}`)).toBe(true)
+    })
+
+    it('rejects with GitHub\'s status and reasons, and without the token', async () => {
+        const missing = await rejection(client.api.get(`/repos/${SITE}/pages`))
+        expect(missing).toBeInstanceOf(GitHubError)
+        expect(missing).toMatchObject({ status: 404, message: `GitHub refused GET /repos/${SITE}/pages: Not Found` })
+
+        github.intercept = async () => Response.json({
+            message: `Validation Failed for ${github.token}`,
+            errors: [{ message: `name ${github.token} already exists on this account` }, `plain ${github.token}`, { code: 'custom' }],
+        }, { status: 422 })
+        const refused = await rejection(client.api.post('/user/repos', { name: 'site' }))
+        expect(refused).toMatchObject({ status: 422 })
+        expect(refused.message).toBe('GitHub refused POST /user/repos: Validation Failed for [token] (name [token] already exists on this account) (plain [token])')
+    })
+
+    it('rejects without the token when GitHub cannot be reached', async () => {
+        const failing = createRepoClient({
+            token: github.token,
+            apiUrl: API,
+            fetch: async () => { throw new TypeError(`connect failed for ${github.token}`) },
+        })
+        const error = await rejection(failing.api.put('/repos/octo/site/pages', { build_type: 'workflow' }))
+        expect(error).toBeInstanceOf(GitHubError)
+        expect(error.message).toBe('Cannot reach GitHub: connect failed for [token]')
+    })
+
+    it.each(['//evil.example/user/repos', '/\\evil.example/user/repos', 'https://evil.example/user/repos'])('refuses the path %j, which leads to another server, before any request', async (path) => {
+        github.requests.length = 0
+        const error = await rejection(client.api.post(path, { name: 'site' }))
+        expect(error).toBeInstanceOf(GitHubError)
+        expect(error.message).toMatch(/leaves the GitHub API/)
+        expect(github.requests).toHaveLength(0)
+    })
+
+    describe('as the client of the CLI\'s GitHub functions', () => {
+        const quiet = () => {}
+
+        it('createRepository creates the repository, which joins the installation with a first commit', async () => {
+            const repository = await createRepository({ client: client.api, name: 'new-site', log: quiet })
+            expect(repository).toMatchObject({ repository: 'octo/new-site', owner: 'octo', name: 'new-site', private: false, defaultBranch: 'main', created: true })
+            expect((await client.listRepos()).map(({ site }) => site)).toContain('octo/new-site')
+            expect(github.files('octo/new-site', BASE_BRANCH)).toEqual({ 'README.md': '# new-site\n' })
+        })
+
+        it('createRepository reports the account\'s other default branch', async () => {
+            github.defaultBranch = 'trunk'
+            expect(await createRepository({ client: client.api, name: 'new-site', log: quiet })).toMatchObject({ defaultBranch: 'trunk' })
+        })
+
+        it('createRepository tells a taken name by GitHub\'s reason', async () => {
+            const error = await rejection(createRepository({ client: client.api, name: 'site', log: quiet }))
+            expect(error).toMatchObject({ code: 'name_taken' })
+            expect(error.message).not.toContain(github.token)
+        })
+
+        it('createRepository tells a refusal of the App', async () => {
+            github.intercept = async () => Response.json({ message: 'Resource not accessible by integration' }, { status: 403 })
+            expect(await rejection(createRepository({ client: client.api, name: 'new-site', log: quiet }))).toMatchObject({ code: 'not_permitted' })
+        })
+
+        it('enablePages switches Pages on for the workflow and resolves the address', async () => {
+            const repository = await createRepository({ client: client.api, name: 'new-site', log: quiet })
+            expect(await enablePages({ client: client.api, repository, log: quiet })).toEqual({ htmlUrl: 'https://octo.github.io/new-site/', basePath: '/new-site', buildType: 'workflow' })
+            expect(github.repos.get('octo/new-site').pagesBuildType).toBe('workflow')
+            expect(await client.pagesUrl('octo/new-site')).toBe('https://octo.github.io/new-site/')
+        })
+
+        it('enablePages tells the plan refusal of a private repository', async () => {
+            const repository = await createRepository({ client: client.api, name: 'new-site', private: true, log: quiet })
+            expect(await rejection(enablePages({ client: client.api, repository, log: quiet }))).toMatchObject({ code: 'pages_private_plan' })
+        })
     })
 })
 

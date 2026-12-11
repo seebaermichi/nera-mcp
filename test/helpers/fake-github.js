@@ -4,8 +4,11 @@
 // writes, plus contents (following a symbolic link to a file, as GitHub
 // does), compares, merges, tarballs, the deploy workflow's runs (a run is
 // started on every move of `main` while `main` holds the workflow file) and
-// the GitHub Pages address. It records every request and
-// accepts one token only. `github.intercept` lets a test answer a request
+// the GitHub Pages address. For `create_site` it creates a repository for
+// the signed-in account (`POST /user/repos`, joining installation 1 with an
+// `auto_init` commit), switches GitHub Pages on and over, builds a tree from
+// inline `content` without a `base_tree`, and renames a branch. It records
+// every request and accepts one token only. `github.intercept` lets a test answer a request
 // itself (a lost race, an outage) before the fake does. `connectHosted`
 // connects a real MCP client to the hosted server, talking to such a fake.
 // `fakeGitHubLogin` is the other half of GitHub, the web sign-in: the token
@@ -62,13 +65,17 @@ export function fakeGitHubFetch() {
 /**
  * @param {object} [options]
  * @param {string} [options.token] the only token the fake accepts
+ * @param {string} [options.login] the account the token belongs to, the owner of a created repository
  */
-export function fakeGitHub({ token = 'ghu_secret_token' } = {}) {
+export function fakeGitHub({ token = 'ghu_secret_token', login = 'octo' } = {}) {
     let counter = 0
     const nextSha = () => (counter += 1).toString(16).padStart(40, '0')
 
     const github = {
         token,
+        login,
+        /** The branch a created repository starts with (an account setting on GitHub). */
+        defaultBranch: 'main',
         requests: [],
         /** @type {Array<{id: number, repos: string[]}>} */
         installations: [],
@@ -86,11 +93,13 @@ export function fakeGitHub({ token = 'ghu_secret_token' } = {}) {
      * @param {object} [options]
      * @param {number} [options.installation] the installation that reaches it
      * @param {boolean} [options.private]
+     * @param {string} [options.defaultBranch] the branch that holds the commit
      */
-    github.addRepo = (fullName, files, { installation = 1, private: isPrivate = false } = {}) => {
+    github.addRepo = (fullName, files, { installation = 1, private: isPrivate = false, defaultBranch = 'main' } = {}) => {
         const repo = {
             fullName,
             private: isPrivate,
+            defaultBranch,
             blobs: new Map(),
             trees: new Map(),
             commits: new Map(),
@@ -98,6 +107,7 @@ export function fakeGitHub({ token = 'ghu_secret_token' } = {}) {
             tarball: Buffer.from(`tarball of ${fullName}`),
             runs: [],
             pagesUrl: null,
+            pagesBuildType: null,
         }
         github.repos.set(fullName, repo)
         const entries = new Map()
@@ -110,7 +120,7 @@ export function fakeGitHub({ token = 'ghu_secret_token' } = {}) {
         repo.trees.set(tree, entries)
         const commit = nextSha()
         repo.commits.set(commit, { tree, parents: [], message: 'Initial commit' })
-        repo.refs.set('main', commit)
+        repo.refs.set(defaultBranch, commit)
         let entry = github.installations.find((candidate) => candidate.id === installation)
         if (!entry) github.installations.push(entry = { id: installation, repos: [] })
         entry.repos.push(fullName)
@@ -130,6 +140,13 @@ export function fakeGitHub({ token = 'ghu_secret_token' } = {}) {
         const files = {}
         for (const [path, { sha }] of repo.trees.get(commit.tree)) files[path] = repo.blobs.get(sha).toString('utf8')
         return files
+    }
+
+    /** The bytes of `path` on `ref` (a branch or commit), undefined when it is not there. */
+    github.bytes = (fullName, ref, path) => {
+        const repo = github.repos.get(fullName)
+        const entry = repo.trees.get(repo.commits.get(repo.refs.get(ref) ?? ref).tree).get(path)
+        return entry && repo.blobs.get(entry.sha)
     }
 
     /** The git mode of `path` on `ref` (a branch or commit). */
@@ -252,12 +269,18 @@ export function fakeGitHub({ token = 'ghu_secret_token' } = {}) {
             return blob ? json({ sha: match[1], content: blob.toString('base64'), encoding: 'base64', size: blob.length }) : notFound()
         }
         if (method === 'POST' && rest === 'git/trees') {
-            const base = repo.trees.get(body.base_tree)
+            // Without `base_tree` the new tree holds the given entries only.
+            const base = body.base_tree === undefined ? new Map() : repo.trees.get(body.base_tree)
             if (!base) return json({ message: 'Invalid base_tree' }, 422)
             const entries = new Map(base)
             for (const entry of body.tree) {
                 if (entry.sha === null) {
                     if (!entries.delete(entry.path)) return json({ message: 'GitRPC::BadObjectState' }, 422)
+                } else if (typeof entry.content === 'string') {
+                    // Inline content is text: GitHub stores it as UTF-8.
+                    entries.set(entry.path, { sha: github.addBlob(name, entry.content), mode: entry.mode })
+                } else if (!repo.blobs.has(entry.sha)) {
+                    return json({ message: 'tree.sha is not a valid blob' }, 422)
                 } else {
                     entries.set(entry.path, { sha: entry.sha, mode: entry.mode })
                 }
@@ -356,7 +379,31 @@ export function fakeGitHub({ token = 'ghu_secret_token' } = {}) {
             return listing(runs, url, 'workflow_runs')
         }
         if (method === 'GET' && rest === 'pages') {
-            return repo.pagesUrl ? json({ html_url: repo.pagesUrl, status: 'built' }) : notFound()
+            return repo.pagesUrl ? json({ html_url: repo.pagesUrl, status: 'built', build_type: repo.pagesBuildType }) : notFound()
+        }
+        if (method === 'POST' && rest === 'pages') {
+            if (repo.pagesUrl) return json({ message: 'GitHub Pages is already enabled.' }, 409)
+            // As on a free plan: no Pages for a private repository.
+            if (repo.private) return json({ message: 'Your current plan does not support GitHub Pages for this repository.' }, 422)
+            const [owner, repoName] = name.split('/')
+            const host = `${owner.toLowerCase()}.github.io`
+            repo.pagesUrl = repoName.toLowerCase() === host ? `https://${host}/` : `https://${host}/${repoName}/`
+            repo.pagesBuildType = body.build_type ?? 'legacy'
+            return json({ html_url: repo.pagesUrl, status: null, build_type: repo.pagesBuildType }, 201)
+        }
+        if (method === 'PUT' && rest === 'pages') {
+            if (!repo.pagesUrl) return notFound()
+            if (body.build_type) repo.pagesBuildType = body.build_type
+            return new Response(null, { status: 204 })
+        }
+        if (method === 'POST' && (match = rest.match(/^branches\/(.+)\/rename$/))) {
+            const branch = decodeURIComponent(match[1])
+            if (!repo.refs.has(branch)) return json({ message: 'Branch not found' }, 404)
+            if (repo.refs.has(body.new_name)) return json({ message: 'Validation Failed', errors: [{ resource: 'Branch', code: 'custom', message: `A branch named '${body.new_name}' already exists.` }] }, 422)
+            repo.refs.set(body.new_name, repo.refs.get(branch))
+            repo.refs.delete(branch)
+            if (repo.defaultBranch === branch) repo.defaultBranch = body.new_name
+            return json({ name: body.new_name }, 201)
         }
         if (method === 'GET' && rest.startsWith('tarball/')) {
             return new Response(repo.tarball, { status: 200, headers: { 'Content-Type': 'application/x-gzip', 'Content-Length': String(repo.tarball.length) } })
@@ -376,10 +423,27 @@ export function fakeGitHub({ token = 'ghu_secret_token' } = {}) {
                 full_name: fullName,
                 name: fullName.split('/')[1],
                 owner: { login: fullName.split('/')[0] },
-                default_branch: 'main',
+                default_branch: github.repos.get(fullName).defaultBranch,
                 private: github.repos.get(fullName).private,
             }))
             return listing(repos, url, 'repositories')
+        }
+        if (method === 'POST' && url.pathname === '/user/repos') {
+            const fullName = `${github.login}/${body.name}`
+            if (github.repos.has(fullName)) {
+                return json({ message: 'Repository creation failed.', errors: [{ resource: 'Repository', code: 'custom', field: 'name', message: 'name already exists on this account' }] }, 422)
+            }
+            // `auto_init` gives the first commit (a README); without it the repository has no branch.
+            const repo = github.addRepo(fullName, { 'README.md': `# ${body.name}\n` }, { private: Boolean(body.private), defaultBranch: github.defaultBranch })
+            if (!body.auto_init) repo.refs.clear()
+            return json({
+                full_name: fullName,
+                name: body.name,
+                owner: { login: github.login },
+                private: repo.private,
+                default_branch: repo.defaultBranch,
+                html_url: `https://github.com/${fullName}`,
+            }, 201)
         }
         if ((match = url.pathname.match(/^\/repos\/([^/]+\/[^/]+)\/(.+)$/))) {
             const repo = github.repos.get(match[1])

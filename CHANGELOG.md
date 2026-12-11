@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.0] - 2026-12-11
+
+### Changed
+
+-   `@nera-static/nera` is required at `^1.35.1` (before `^1.34.0`): it exports the pieces that create a site without a folder (`siteFiles`, `createRepository`, `enablePages`, `appConfigWithBasePath`).
+-   Hosted mode: an error GitHub answers with now also names GitHub's reasons in brackets when it sends any, e.g. `Validation Failed (name already exists on this account)`.
+
 ## [1.9.0] - 2026-12-11
 
 ### Changed
