@@ -41,10 +41,10 @@ afterEach(async () => {
 })
 
 describe('registration', () => {
-    it('offers the read, write, validate, publish and preview tools next to the catalog tools when a user is bound', async () => {
+    it('offers create_site and the read, write, validate, publish and preview tools next to the catalog tools when a user is bound', async () => {
         const { tools } = await session.client.listTools()
         expect(tools.map((tool) => tool.name).sort()).toEqual([
-            'delete_page', 'get_site', 'list_plugins', 'list_sites', 'list_starters', 'list_themes', 'preview', 'publish', 'read_file', 'read_page', 'validate', 'write_file', 'write_page',
+            'create_site', 'delete_page', 'get_site', 'list_plugins', 'list_sites', 'list_starters', 'list_themes', 'preview', 'publish', 'read_file', 'read_page', 'validate', 'write_file', 'write_page',
         ])
         for (const name of ['list_sites', 'get_site', 'read_page', 'read_file', 'validate', 'preview']) {
             expect(tools.find((tool) => tool.name === name).annotations.readOnlyHint).toBe(true)

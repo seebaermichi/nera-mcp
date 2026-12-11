@@ -479,6 +479,7 @@ export function fakeGitHub({ token = 'ghu_secret_token', login = 'octo' } = {}) 
  * @param {string} [options.userId]
  * @param {ReturnType<typeof import('../../src/hosted/checkout.js').createCheckouts>} [options.checkouts] validate's checkouts; one whose runner and registry refuse every call by default
  * @param {(ms: number) => Promise<void>} [options.sleep] publish's pause between run lookups; none by default
+ * @param {typeof import('@nera-static/nera').siteFiles} [options.siteFiles] create_site's file set; one that refuses every call by default, so no test runs npm
  */
 export async function connectHosted(github, {
     githubToken = async () => github.token,
@@ -488,6 +489,7 @@ export async function connectHosted(github, {
         fetch: async () => { throw new Error('the registry is not expected in this test') },
     }),
     sleep = async () => {},
+    siteFiles = async () => { throw new Error('siteFiles is not expected in this test') },
 } = {}) {
     const tokenRequests = []
     const server = createHostedServer({
@@ -500,6 +502,7 @@ export async function connectHosted(github, {
         },
         createRepo: (token) => createRepoClient({ token, fetch: github.fetch, apiUrl: API }),
         checkouts,
+        siteFiles,
     })
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
     const client = new Client({ name: 'nera-mcp-test', version: '0.0.0' })

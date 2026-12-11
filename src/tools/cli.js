@@ -19,7 +19,13 @@ const LOCAL_STARTER = /^[./]/
 /** How much of a command's log a tool result carries (its end). */
 const LOG_TAIL = 4000
 
-function tail(text) {
+/**
+ * The end of a command's log, as much as a tool result carries.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function tail(text) {
     const trimmed = text.trim()
     return trimmed.length > LOG_TAIL ? `…${trimmed.slice(-LOG_TAIL)}` : trimmed
 }
