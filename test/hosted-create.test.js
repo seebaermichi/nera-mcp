@@ -100,7 +100,7 @@ describe('create_site', () => {
             log: expect.stringContaining(`✨ Creating ${NAME}...`),
         })
         expect(result.structuredContent.log).toMatch(/Creating the public repository my-bakery on GitHub/)
-        expect(textOf(result)).toContain('Created the Nera site "octo/my-bakery" (https://github.com/octo/my-bakery) and started its first deploy: in a minute or two it is live at https://octo.github.io/my-bakery/. Its starter suggests first steps')
+        expect(textOf(result)).toContain('Created the Nera site "octo/my-bakery" (https://github.com/octo/my-bakery) and started its first deploy: in a minute or two it is public at https://octo.github.io/my-bakery/, for anyone, with its sample pages as they are. Its starter suggests first steps')
     })
 
     it('hands siteFiles the official package, the title and language, a stripped environment and the call\'s signal', async () => {
@@ -272,6 +272,18 @@ describe('create_site fails after the repository was created', () => {
         // nothing is rolled back and nothing committed
         expect(github.files(SITE, 'main')).toEqual({ 'README.md': `# ${NAME}\n` })
         expect(github.requests.some((request) => request.method === 'DELETE')).toBe(false)
+    })
+
+    it('says how to sign in again when GitHub no longer accepts the sign-in, next to what to do with the repository', async () => {
+        github.intercept = (request) => (request.method === 'POST' && request.path.endsWith('/pages')
+            ? Response.json({ message: `Bad credentials for ${github.token}` }, { status: 401 })
+            : undefined)
+        const result = await session.call('create_site', { name: NAME })
+        expect(result.isError).toBe(true)
+        expect(textOf(result)).toContain('The repository octo/my-bakery was created on GitHub (https://github.com/octo/my-bakery), but setting the site up in it failed: GitHub refused POST /repos/octo/my-bakery/pages: Bad credentials for [token] Sign in again: remove the Nera connector in your AI assistant and connect it once more.\nThe repository is still there, without the site. Ask the user to delete it on GitHub')
+        expect(textOf(result)).toContain('or call create_site with another name.')
+        expect(JSON.stringify(result)).not.toContain(github.token)
+        expect(github.files(SITE, 'main')).toEqual({ 'README.md': `# ${NAME}\n` })
     })
 
     it('names the repository when the commit fails, or the branch cannot be renamed', async () => {

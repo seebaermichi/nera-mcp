@@ -23,8 +23,9 @@ import { z } from 'zod'
 import { ok, ToolError } from '../../results.js'
 import { tail } from '../../tools/cli.js'
 import { checkoutEnv } from '../checkout.js'
+import { GitHubError } from '../github.js'
 import { BASE_BRANCH } from '../repo.js'
-import { hostedTool } from './read.js'
+import { hostedTool, RECONNECT } from './read.js'
 
 /** The site's config file among `siteFiles`' paths, the one `base_path` goes into. */
 const APP_CONFIG = 'config/app.yaml'
@@ -130,15 +131,18 @@ function creationError(error, name) {
 /**
  * The error for a failure after the repository was created: nothing is rolled
  * back (the tool never deletes a repository), so it names the repository and
- * both ways on.
+ * both ways on. A sign-in GitHub no longer accepts (401) keeps its hint, the
+ * one `hostedTool` gives: without signing in again, no second call gets further.
  *
  * @param {{repository: string, htmlUrl: string}} created
  * @param {Error} error
  * @returns {ToolError}
  */
 function setupError(created, error) {
+    const signInGone = error instanceof GitHubError && error.status === 401
+    const reason = signInGone ? `${error.message} ${RECONNECT}` : error.message
     return new ToolError(`The repository ${created.repository} was created on GitHub (${created.htmlUrl}), but ` +
-        `setting the site up in it failed: ${error.message}\nThe repository is still there, without the site. ` +
+        `setting the site up in it failed: ${reason}\nThe repository is still there, without the site. ` +
         'Ask the user to delete it on GitHub (its Settings → Delete this repository) and call create_site again, ' +
         'or call create_site with another name.')
 }
@@ -183,8 +187,9 @@ export function registerHostedCreateTool(server, {
         title: 'Create a Nera site',
         description: 'Creates a new Nera static site as a public GitHub repository on the user\'s account and puts ' +
             'it online: it makes the repository, switches GitHub Pages on and commits the site (like `nera new`), ' +
-            'with its deploy workflow, in one commit. That commit starts the first deploy, so the site is live at ' +
-            'the returned `url` a minute or two later. Pick a starter from list_starters (e.g. `blank`, `blog`, ' +
+            'with its deploy workflow, in one commit. That commit starts the first deploy, so a minute or two later ' +
+            'the site is public at the returned `url`, for anyone, with the starter\'s sample pages as they are: ' +
+            'say so to the user before calling it. Pick a starter from list_starters (e.g. `blank`, `blog`, ' +
             '`business`, `portfolio`) to begin with sample pages and a theme (for a starter with `variants`, also ' +
             'the user\'s choice of look as `variant`); without one you get a minimal site. Ask the user for the ' +
             'name first: it becomes the repository\'s name and part of the address. This can take a minute (the ' +
@@ -259,7 +264,7 @@ export function registerHostedCreateTool(server, {
                     log: tail(lines.join('\n')),
                 },
                 `Created the Nera site "${site}" (${created.htmlUrl}) and started its first deploy: in a minute or ` +
-                    `two it is live at ${online.url}. ` +
+                    `two it is public at ${online.url}, for anyone, with its sample pages as they are. ` +
                     (firstSteps
                         ? 'Its starter suggests first steps (in firstSteps); follow them with these tools, ' +
                             `starting with get_site with site "${site}". `

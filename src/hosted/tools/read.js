@@ -24,7 +24,7 @@ import { BASE_BRANCH, DRAFT_BRANCH, repoName, repoPath } from '../repo.js'
 /** Larger files are refused by read_file: a model cannot use them whole. */
 export const MAX_READ_BYTES = 1024 * 1024
 /** What a user does when GitHub no longer accepts their sign-in. */
-const RECONNECT = 'Sign in again: remove the Nera connector in your AI assistant and connect it once more.'
+export const RECONNECT = 'Sign in again: remove the Nera connector in your AI assistant and connect it once more.'
 /** git's mode of a symbolic link: never listed, never read through. */
 export const SYMLINK_MODE = '120000'
 
