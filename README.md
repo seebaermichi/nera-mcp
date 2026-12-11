@@ -3,9 +3,14 @@
 [![Test](https://github.com/seebaermichi/nera-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/seebaermichi/nera-mcp/actions/workflows/test.yml)
 [![npm version](https://img.shields.io/npm/v/@nera-static/mcp)](https://www.npmjs.com/package/@nera-static/mcp)
 
-A local [MCP](https://modelcontextprotocol.io) server for the [Nera](https://github.com/seebaermichi/nera) static site generator. It lets an AI assistant (Claude Code, Claude Desktop, Cursor, Codex or any other MCP client) create, edit, build, validate, preview and publish Nera sites in one folder on your computer, and nowhere else.
+An [MCP](https://modelcontextprotocol.io) server for the [Nera](https://github.com/seebaermichi/nera) static site generator. It lets an AI assistant create, edit, check, preview and publish Nera sites, in two ways:
+
+-   **In claude.ai or ChatGPT, with nothing to install:** connect the hosted server at `https://mcp.nera-pro.app/mcp`. Your sites live in your own GitHub repositories and go online with GitHub Pages. See [Use it in claude.ai and ChatGPT](#use-it-in-claudeai-and-chatgpt).
+-   **On your computer:** Claude Code, Claude Desktop, Cursor, Codex or any other MCP client starts the server locally, and it works on the sites in one folder, and nowhere else.
 
 📖 **Documentation:** [nera.js.org](https://nera.js.org)
+
+The local server is one command:
 
 ```bash
 npx -y @nera-static/mcp --root ~/Sites
@@ -13,7 +18,29 @@ npx -y @nera-static/mcp --root ~/Sites
 
 The client starts this command itself; you only add it to the client's configuration (below). `--root` is the folder the server may work in: every site it creates lands there, and every path a tool takes is checked against it (no `..`, no absolute path outside it, no symlink leading out).
 
+## Use it in claude.ai and ChatGPT
+
+The hosted Nera server runs at `https://mcp.nera-pro.app/mcp`. You need a GitHub account and an assistant that can add a remote MCP server:
+
+-   **claude.ai** (and the Claude apps on desktop and mobile): Settings → Connectors → **Add custom connector**, name it `Nera` and paste the URL. Custom connectors are not available on every Claude plan; on a Team or Enterprise plan an Owner adds the connector for the organization first.
+-   **ChatGPT**: turn on developer mode (Settings → Apps → Advanced settings), then create an app with the URL and OAuth as its authentication. Developer mode is not available on every ChatGPT plan.
+
+The menus are the assistants' own and may move. Once Nera is listed in an assistant's connector directory, you can add it from there without the URL.
+
+**Signing in.** When you connect, a page on `mcp.nera-pro.app` names the assistant that asks for access. After you approve, you sign in at GitHub itself (Nera never sees your password) and authorize the **Nera Static** GitHub App. The assistant then works only on repositories that app may reach:
+
+-   Install the app on your GitHub account at [github.com/apps/nera-static](https://github.com/apps/nera-static/installations/new), with **All repositories**, or with **Only select repositories** and the repositories of your existing Nera sites. A site the assistant creates joins the installation by itself. An account with no repository yet can only choose All repositories.
+-   You can change or remove that access at any time in your GitHub settings (Applications → Nera Static → Configure).
+
+**What the assistant can do.** Make a new site from a starter kit (a blog, a photo or travel blog, a business or portfolio site): a public repository on your account, published with GitHub Pages. The starter's sample pages are public a minute or two later, so replace them before you share the address. Read and change pages and other files, check the site for errors, publish, and tell you the address and how the last deploy went. Ask it, for example: "Make me a website for my bakery with our opening hours and a contact page."
+
+**Draft, then publish.** Every change to an existing site is a commit on the branch `nera-draft` of the site's repository. Nothing goes live until you ask the assistant to publish: then the draft is merged into `main` and the site's GitHub Actions workflow builds and deploys it once. Changing a page or a file, deleting a page and publishing are marked as actions that change or replace something, so your assistant may ask you to confirm each one.
+
+The hosted server keeps no copy of your sites, only what it needs for the sign-in ([Data the hosted service keeps](#data-the-hosted-service-keeps)). Imprint, privacy policy and terms of use (in German): [nera-pro.app/impressum](https://nera-pro.app/impressum), [nera-pro.app/datenschutz](https://nera-pro.app/datenschutz#mcp), [nera-pro.app/agb](https://nera-pro.app/agb#mcp). Questions and problems: [GitHub issues](https://github.com/seebaermichi/nera-mcp/issues).
+
 ## Requirements
+
+For the local server (the hosted one needs only a browser and a GitHub account):
 
 -   Node.js **22.12 or later** (`node --version`), with `npx`. Not needed for the Claude Desktop extension, which brings its own.
 -   For `publish`: a GitHub account (and a Netlify account if you host there)
@@ -145,7 +172,7 @@ A **site** is a folder under the root (or the root itself) whose `package.json` 
 
 ## Hosted mode (for operators)
 
-`nera-mcp --http` runs the server for MCP clients that cannot start a local process, such as claude.ai and ChatGPT. This section is for whoever runs such a server; there is no public Nera service to connect to yet. The hosted server has no folder to work in, so `--root` is refused together with `--http`: the signed-in user's GitHub repository is the working copy.
+`nera-mcp --http` runs the server for MCP clients that cannot start a local process, such as claude.ai and ChatGPT. This section is for whoever runs such a server; to use the public one at `https://mcp.nera-pro.app/mcp`, see [Use it in claude.ai and ChatGPT](#use-it-in-claudeai-and-chatgpt). The hosted server has no folder to work in, so `--root` is refused together with `--http`: the signed-in user's GitHub repository is the working copy.
 
 ### Hosted tools
 
@@ -160,6 +187,8 @@ Besides the catalog tools (`list_starters`, `list_themes`, `list_plugins`), a si
 | `validate` | The validator of `nera validate` on a temporary checkout of the draft, as `{ file, line, severity, rule, message }` records |
 | `publish` | Merges `nera-draft` into `main` in one push and deletes it; returns the merge commit, the deploy run and the site's address |
 | `preview` | The site's address, its latest deploy run and the number of unpublished draft commits |
+
+Every hosted tool names a `title` and states `readOnlyHint`, `destructiveHint` and `openWorldHint` as explicit booleans, which clients use to decide when to ask the user. `list_sites`, `get_site`, `read_page`, `read_file`, `validate`, `preview` and the catalog tools are read-only; `write_page`, `write_file` and `delete_page` are destructive (they overwrite or delete a file on the draft); `create_site` is not destructive (it refuses an existing name) but open-world (a public repository and site); `publish` is destructive and open-world (it replaces the live site). The catalog tools are open-world too (they read npm).
 
 Changes collect on `nera-draft` and deploy only with `publish`. The site's deploy workflow (`.github/workflows/deploy.yml`, as `nera publish` sets it up) runs on pushes to `main` only, so a batch of changes is built and deployed once, which matters for Netlify's build credits. `publish` without unpublished commits pushes nothing, and one whose changes another call put live first reports `published: false`. A merge conflict (someone changed `main` in the meantime) is reported with the hint to merge the draft on GitHub. The site's address comes from GitHub Pages, else from `origin` in `config/app.yaml`. A write keeps an existing file's git mode, so an executable script stays executable.
 
@@ -181,6 +210,7 @@ It is an OAuth 2.1 authorization server in front of a Streamable HTTP endpoint a
 | `/oauth/consent` | where the consent page posts: `/authorize` first shows the user which client asks, and only an approval goes on to GitHub |
 | `/oauth/github/callback` | GitHub's redirect back to the server |
 | `/mcp` | the MCP endpoint; requires a bearer token, answers `401` with a `WWW-Authenticate` pointing at the metadata otherwise |
+| `/.well-known/openai-apps-challenge` | OpenAI's domain check, no token: the value of `NERA_MCP_OPENAI_CHALLENGE` as plain text, a 404 while it is unset |
 | `/up` | health check for uptime monitoring, no token: `200 ok` while the token database can be read, `503 unavailable` otherwise |
 | `/favicon.ico`, `/favicon.svg`, `/icon.png` | the Nera mark, no token, cached for a week; the consent page uses it as its tab icon, and the MCP handshake names the SVG and the PNG (512×512) in `serverInfo.icons`, so a client can show it for the connector |
 
@@ -198,8 +228,9 @@ The configuration comes from the environment, so no secret shows up in the proce
 | `NERA_MCP_IMPRINT_URL` | optional: the operator's imprint, linked on the consent page (HTTPS) |
 | `NERA_MCP_PRIVACY_URL` | optional: the privacy policy for this service, linked on the consent page (HTTPS) |
 | `NERA_MCP_TERMS_URL` | optional: the terms of use for this service, linked on the consent page (HTTPS) |
+| `NERA_MCP_OPENAI_CHALLENGE` | optional: the token of OpenAI's domain check, served as plain text at `/.well-known/openai-apps-challenge`; unset, that path is a 404 |
 
-The consent page shows a footer with a link for each of the last three that is set, and none when none is. With `NERA_MCP_TERMS_URL` set, the page also says above its buttons that approving accepts the terms of use, linking them. A value that is not an `https:` URL stops the server at start with a message naming the variable. The texts stay on the operator's own site, so changing them needs no new release.
+The consent page shows a footer with a link for each of the three URLs that is set, and none when none is. With `NERA_MCP_TERMS_URL` set, the page also says above its buttons that approving accepts the terms of use, linking them. A value that is not an `https:` URL stops the server at start with a message naming the variable. The texts stay on the operator's own site, so changing them needs no new release. `NERA_MCP_OPENAI_CHALLENGE` is answered without a token and uncached, the token alone; one with spaces, line breaks or characters outside printable ASCII stops the server at start, naming the variable. Set it to the token OpenAI's platform dashboard shows when it verifies the server's domain.
 
 ```bash
 nera-mcp --http --port 8080 --host 127.0.0.1 --trust-proxy loopback
