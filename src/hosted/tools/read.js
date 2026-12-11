@@ -225,7 +225,7 @@ export function registerHostedReadTools(server, { repos }) {
         title: 'List Nera sites',
         description: 'Lists the Nera static sites you can edit: your GitHub repositories that the Nera Static GitHub App can reach and whose package.json depends on @nera-static/nera. A site\'s pages are Markdown files in pages/, rendered through Pug layouts into plain HTML. Call this first to find the `site` value (owner/name) every other tool takes. A repository missing here needs the GitHub App granted access to it; when the user has no site yet, create_site makes one.',
         inputSchema: {},
-        annotations: { readOnlyHint: true },
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, hostedTool(async () => {
         const client = await repos()
         const reachable = await client.listRepos()
@@ -247,7 +247,7 @@ export function registerHostedReadTools(server, { repos }) {
         title: 'Describe a Nera site',
         description: 'Describes one Nera site in a GitHub repository: its configuration from config/app.yaml, the folders the build uses, its theme, its plugins, the list of its pages (Markdown files) and its draft. Changes are committed to the draft branch nera-draft and go live only with publish; `draft.ahead` says how many unpublished commits it holds. Call it before editing a site so you know which pages exist; then use read_page / write_page for pages and read_file / write_file for configuration, layouts and styles.',
         inputSchema: { site: hostedSiteInput },
-        annotations: { readOnlyHint: true },
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, hostedTool(async ({ site }) => {
         const target = await openSite(site)
         const { appConfig, appConfigError, folders, tree } = await siteModel(target)
@@ -288,7 +288,7 @@ export function registerHostedReadTools(server, { repos }) {
         title: 'Read a page',
         description: 'Reads one page of a Nera site in a GitHub repository (from the draft branch nera-draft when it exists, else from main): its frontmatter (the YAML block at the top: `layout`, `title`, `description`, …) as JSON and its Markdown body. Call get_site first for the list of pages. To change the page, pass the frontmatter and body back to write_page.',
         inputSchema: { site: hostedSiteInput, path: pageInput },
-        annotations: { readOnlyHint: true },
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, hostedTool(async ({ site, path: page }) => {
         const file = repoPath(page, 'page path')
         refuseSecrets(file, file)
@@ -318,7 +318,7 @@ export function registerHostedReadTools(server, { repos }) {
         title: 'Read a site file',
         description: 'Reads a text file of a Nera site in a GitHub repository (from the draft branch nera-draft when it exists, else from main): configuration (`config/app.yaml`, `config/<plugin>.yaml`), Pug templates (`theme/views/…`), styles and scripts (`assets/…`), or any other text file in the site. For pages use read_page instead.',
         inputSchema: { site: hostedSiteInput, path: fileInput },
-        annotations: { readOnlyHint: true },
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, hostedTool(async ({ site, path: input }) => {
         const file = repoPath(input, 'file path')
         refuseSecrets(file, file)

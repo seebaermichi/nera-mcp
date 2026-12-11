@@ -91,7 +91,7 @@ export function registerCatalogTools(server, ctx, { hosted = false } = {}) {
             inputSchema: {
                 query: z.string().optional().describe('Only entries whose name or description contains this text (case-insensitive), e.g. `blog`.'),
             },
-            annotations: { readOnlyHint: true, openWorldHint: true },
+            annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
         }, tool(async ({ query }) => {
             const all = await readCatalog(ctx, kindName)
             const needle = query?.toLowerCase()

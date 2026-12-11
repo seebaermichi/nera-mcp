@@ -129,6 +129,7 @@ export function registerHostedPublishTools(server, { repos, sleep = sleepFor }) 
                 `changed since the draft began (otherwise the draft's own commits go onto ${BASE_BRANCH} as they ` +
                 `are). Defaults to "Publish the changes from ${DRAFT_BRANCH}".`),
         },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     }, hostedTool(async ({ site, message }) => {
         const target = await openSite(site)
         if (!target.draft.exists) return nothingPublished(target, `"${target.site}" has no unpublished changes.`)
@@ -173,7 +174,7 @@ export function registerHostedPublishTools(server, { repos, sleep = sleepFor }) 
             `changes wait unpublished on the draft branch ${DRAFT_BRANCH}. Call it after publish to see whether the ` +
             'deploy succeeded; unpublished changes are not visible at the address until publish.',
         inputSchema: { site: hostedSiteInput },
-        annotations: { readOnlyHint: true },
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, hostedTool(async ({ site }) => {
         const target = await openSite(site)
         const ahead = await draftAhead(target)

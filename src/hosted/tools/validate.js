@@ -40,7 +40,7 @@ export function registerHostedValidateTool(server, { repos, userId, checkouts, v
             'call publish. It takes a few seconds: the repository is downloaded for the check, plus the theme ' +
             'package when config/app.yaml names one (nothing is installed or run).',
         inputSchema: { site: hostedSiteInput },
-        annotations: { readOnlyHint: true },
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, hostedTool(async ({ site }, { signal }) => {
         const target = await openSite(site)
         const results = await checkouts.withCheckout(

@@ -203,6 +203,7 @@ export function registerHostedCreateTool(server, {
             title: z.string().optional().describe('The site\'s name as visitors see it (written to config/app.yaml).'),
             lang: z.string().optional().describe('The site\'s language code, e.g. `en` or `de`.'),
         },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     }, hostedTool(async ({ name, starter, variant, title, lang }, { signal }) => {
         // Every check runs before `siteFiles`, which downloads the starter and runs npm.
         siteName(name)

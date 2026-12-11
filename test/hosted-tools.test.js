@@ -46,8 +46,35 @@ describe('registration', () => {
         expect(tools.map((tool) => tool.name).sort()).toEqual([
             'create_site', 'delete_page', 'get_site', 'list_plugins', 'list_sites', 'list_starters', 'list_themes', 'preview', 'publish', 'read_file', 'read_page', 'validate', 'write_file', 'write_page',
         ])
-        for (const name of ['list_sites', 'get_site', 'read_page', 'read_file', 'validate', 'preview']) {
-            expect(tools.find((tool) => tool.name === name).annotations.readOnlyHint).toBe(true)
+    })
+
+    it('gives every tool a title and all three hints as explicit booleans, as the directories check them', async () => {
+        // [readOnlyHint, destructiveHint, openWorldHint], written from the plan's D1
+        const READ = [true, false, false]
+        const CATALOG = [true, false, true]
+        const WRITE = [false, true, false]
+        const expected = {
+            list_sites: READ,
+            get_site: READ,
+            read_page: READ,
+            read_file: READ,
+            validate: READ,
+            preview: READ,
+            list_starters: CATALOG,
+            list_themes: CATALOG,
+            list_plugins: CATALOG,
+            write_page: WRITE,
+            write_file: WRITE,
+            delete_page: WRITE,
+            create_site: [false, false, true],
+            publish: [false, true, true],
+        }
+        const { tools } = await session.client.listTools()
+        expect(tools.map((tool) => tool.name).sort()).toEqual(Object.keys(expected).sort())
+        for (const tool of tools) {
+            const { readOnlyHint, destructiveHint, openWorldHint } = tool.annotations ?? {}
+            expect(tool.title, tool.name).toMatch(/\S/)
+            expect([readOnlyHint, destructiveHint, openWorldHint], tool.name).toEqual(expected[tool.name])
         }
     })
 

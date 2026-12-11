@@ -110,6 +110,7 @@ export function registerHostedWriteTools(server, { repos }) {
             body: z.string().optional().describe('The page\'s Markdown content, without the frontmatter. Leave out to keep the existing body.'),
             message: messageInput,
         },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     }, hostedTool(async ({ site, path: page, frontmatter, body, message }) => {
         commitMessage(message)
         requireLayout(frontmatter)
@@ -147,6 +148,7 @@ export function registerHostedWriteTools(server, { repos }) {
             content: z.string().describe('The complete new text of the file.'),
             message: messageInput,
         },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     }, hostedTool(async ({ site, path: input, content, message }) => {
         commitMessage(message)
         const file = repoPath(input, 'file path')
@@ -178,7 +180,7 @@ export function registerHostedWriteTools(server, { repos }) {
             `as one commit on the draft branch ${DRAFT_BRANCH} (nothing goes live until publish). Links to it from ` +
             'other pages or the navigation are not changed — check them with validate afterwards, then publish.',
         inputSchema: { site: hostedSiteInput, path: pageInput, message: messageInput },
-        annotations: { destructiveHint: true },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     }, hostedTool(async ({ site, path: page, message }) => {
         commitMessage(message)
         const file = repoPath(page, 'page path')
