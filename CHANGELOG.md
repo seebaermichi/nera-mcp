@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.11.0] - 2026-12-11
 
+### Added
+
+-   Hosted mode: the optional environment variable `NERA_MCP_OPENAI_CHALLENGE` holds the token of OpenAI's domain check, which the server answers at `/.well-known/openai-apps-challenge` as uncached plain text, the token alone, without authentication. Unset, that path is a 404. A token with spaces, line breaks or characters outside printable ASCII stops the server at start with a message naming the variable.
+
 ### Changed
 
 -   Hosted mode: every tool states `readOnlyHint`, `destructiveHint` and `openWorldHint` as explicit booleans next to its `title`, as Anthropic's and OpenAI's connector directories check them. `list_sites`, `get_site`, `read_page`, `read_file`, `validate` and `preview` are read-only; `write_page`, `write_file` and `delete_page` are destructive (they overwrite or delete a file on the draft); `create_site` is not destructive (it refuses an existing name) but open-world (it makes a public repository and site); `publish` is destructive and open-world (it replaces the live site). Clients that honour `destructiveHint` now ask for confirmation before each `write_page` and `write_file`, as they already did for `delete_page`.

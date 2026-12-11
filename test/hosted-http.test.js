@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createHostedApp, GITHUB_CALLBACK_PATH, HEALTH_PATH, ICON_ROUTES, MCP_PATH } from '../src/hosted/app.js'
+import { createHostedApp, GITHUB_CALLBACK_PATH, HEALTH_PATH, ICON_ROUTES, MCP_PATH, OPENAI_CHALLENGE_PATH } from '../src/hosted/app.js'
 import { CONSENT_COOKIE, CONSENT_PATH } from '../src/hosted/consent.js'
 import { createGitHubClient } from '../src/hosted/github.js'
 import { SERVER_ICONS } from '../src/hosted/mcp.js'
@@ -640,6 +640,52 @@ describe(HEALTH_PATH, () => {
         expect(() => closed.ping()).not.toThrow()
         closed.close()
         expect(() => closed.ping()).toThrow()
+    })
+})
+
+describe(OPENAI_CHALLENGE_PATH, () => {
+    const TOKEN = 'oai-challenge_0123456789abcdef'
+
+    /** Fetches `OPENAI_CHALLENGE_PATH` from a second app with `openaiChallenge`, on the same issuer and store. */
+    async function challengeWith(openaiChallenge, method = 'GET') {
+        const other = createServer(createHostedApp({ issuer, store, github, openaiChallenge }).app)
+        await new Promise((resolve) => other.listen(0, '127.0.0.1', resolve))
+        try {
+            const response = await fetch(`http://127.0.0.1:${other.address().port}${OPENAI_CHALLENGE_PATH}`, { method })
+            return { response, body: await response.text() }
+        } finally {
+            other.closeAllConnections()
+            await new Promise((resolve) => other.close(resolve))
+        }
+    }
+
+    it('serves the configured token alone as uncached plain text, without authentication', async () => {
+        const { response, body } = await challengeWith(TOKEN)
+        expect(response.status).toBe(200)
+        expect(body).toBe(TOKEN)
+        expect(response.headers.get('content-type')).toMatch(/^text\/plain\b/)
+        expect(response.headers.get('cache-control')).toBe('no-store')
+        expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+        expect(response.headers.get('www-authenticate')).toBeNull()
+    })
+
+    it('answers HEAD with the headers and no body', async () => {
+        const { response, body } = await challengeWith(TOKEN, 'HEAD')
+        expect(response.status).toBe(200)
+        expect(body).toBe('')
+    })
+
+    it('is a 404 when no token is configured', async () => {
+        const response = await fetch(url(OPENAI_CHALLENGE_PATH))
+        expect(response.status).toBe(404)
+        expect(await response.text()).not.toContain('oai')
+    })
+
+    it('refuses a token with whitespace or a non-printable character, without quoting it', () => {
+        for (const bad of ['two words', 'line\nbreak', 'tab\there', 'ümlaut', '']) {
+            expect(() => createHostedApp({ issuer, store, github, openaiChallenge: bad }), JSON.stringify(bad))
+                .toThrow('The OpenAI domain-check token must be printable ASCII without spaces or line breaks.')
+        }
     })
 })
 

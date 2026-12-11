@@ -11,6 +11,8 @@
 //   GET  /up                                    health check for uptime monitoring
 //   GET  /favicon.ico /favicon.svg /icon.png    the Nera mark, for the browser and
 //                                               the clients that show the connector
+//   GET  /.well-known/openai-apps-challenge     OpenAI's domain check, only when a
+//                                               token is configured
 //
 // The issuer is configured, never taken from the request: behind a TLS proxy
 // the request says `http://127.0.0.1:…`, while every URL we publish must be the
@@ -23,6 +25,7 @@ import { rateLimit } from 'express-rate-limit'
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js'
 import { getOAuthProtectedResourceMetadataUrl, mcpAuthRouter } from '@modelcontextprotocol/sdk/server/auth/router.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
+import { isChallengeToken } from './config.js'
 import { CONSENT_PATH } from './consent.js'
 import { createHostedServer } from './mcp.js'
 import { createProvider } from './provider.js'
@@ -45,6 +48,9 @@ export const ICON_ROUTES = Object.freeze([
     Object.freeze({ path: '/favicon.svg', file: 'assets/favicon.svg', type: 'image/svg+xml' }),
     Object.freeze({ path: '/icon.png', file: '.claude-plugin/icon.png', type: 'image/png' }),
 ])
+
+/** OpenAI's domain check fetches the token from here (plain text, the token alone). */
+export const OPENAI_CHALLENGE_PATH = '/.well-known/openai-apps-challenge'
 
 /** One week: the icon names carry no hash, so not `immutable`. */
 const ICON_CACHE_CONTROL = 'public, max-age=604800'
@@ -101,6 +107,21 @@ function checkLegal(legal) {
 }
 
 /**
+ * Checks the domain-check token a caller passes (the bin's comes checked from
+ * `readHostedConfig`): it is served as the whole body, so it must be the
+ * token alone.
+ *
+ * @param {string|undefined} token
+ * @returns {string|undefined} `token`
+ */
+function checkChallenge(token) {
+    if (token !== undefined && !isChallengeToken(token)) {
+        throw new Error('The OpenAI domain-check token must be printable ASCII without spaces or line breaks.')
+    }
+    return token
+}
+
+/**
  * Builds the hosted app. It does not listen: the bin (or a test) hands it to
  * an HTTP server.
  *
@@ -115,13 +136,15 @@ function checkLegal(legal) {
  * @param {boolean|number|string} [options.trustProxy] Express's `trust proxy`, so the rate limits see the client's address behind a proxy
  * @param {{limit: number, windowMs: number}} [options.mcpRateLimit] requests per signed-in user and window on `/mcp`; tests pass a small one
  * @param {{ imprint?: string, privacy?: string, terms?: string }} [options.legal] the operator's legal pages (https URLs), linked on the consent page
+ * @param {string} [options.openaiChallenge] the token OpenAI's domain check expects at `OPENAI_CHALLENGE_PATH`; absent, that path is a 404
  * @returns {{ app: import('express').Express, provider: ReturnType<typeof createProvider> }}
  */
 export function createHostedApp({
     issuer, store, github, fetch = globalThis.fetch, createRepo, now, log = () => {}, trustProxy = false,
-    mcpRateLimit = MCP_RATE_LIMIT, legal = {},
+    mcpRateLimit = MCP_RATE_LIMIT, legal = {}, openaiChallenge,
 }) {
     const base = issuerUrl(issuer)
+    const challenge = checkChallenge(openaiChallenge)
     const resource = new URL(MCP_PATH, base)
     const provider = createProvider({ store, github, resource, now, log, legal: checkLegal(legal) })
 
@@ -148,6 +171,14 @@ export function createHostedApp({
         const body = readFileSync(new URL(file, PACKAGE_ROOT))
         app.get(path, (req, res) => {
             res.set({ 'Cache-Control': ICON_CACHE_CONTROL, 'X-Content-Type-Options': 'nosniff' }).type(type).send(body)
+        })
+    }
+
+    // Public by design: OpenAI fetches it without a token. Not cached, so a
+    // new token takes effect on the next check.
+    if (challenge !== undefined) {
+        app.get(OPENAI_CHALLENGE_PATH, (req, res) => {
+            res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).type('text/plain').send(challenge)
         })
     }
 

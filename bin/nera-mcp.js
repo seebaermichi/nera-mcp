@@ -36,7 +36,8 @@ signs users in through a GitHub App, in front of a Streamable HTTP endpoint at
 variables (NERA_MCP_ISSUER, NERA_MCP_DB, NERA_MCP_TOKEN_KEY,
 NERA_MCP_GITHUB_CLIENT_ID, NERA_MCP_GITHUB_CLIENT_SECRET; optionally the https
 links on its consent page, NERA_MCP_IMPRINT_URL, NERA_MCP_PRIVACY_URL and
-NERA_MCP_TERMS_URL). Needs Node 22.13+.
+NERA_MCP_TERMS_URL, and NERA_MCP_OPENAI_CHALLENGE, the token OpenAI's domain
+check reads at /.well-known/openai-apps-challenge). Needs Node 22.13+.
 
 With --backup, writes a consistent copy of the hosted mode's database
 (NERA_MCP_DB) to <file> and exits; safe while the server runs. <file> must not
@@ -273,7 +274,10 @@ async function serveHttp() {
             redirectUri: new URL(GITHUB_CALLBACK_PATH, config.issuer).href,
         })
         store = createStore({ file: config.db, key: config.tokenKey, log })
-        app = createHostedApp({ issuer: config.issuer, store, github, log, trustProxy, legal: config.legal }).app
+        app = createHostedApp({
+            issuer: config.issuer, store, github, log, trustProxy,
+            legal: config.legal, openaiChallenge: config.openaiChallenge,
+        }).app
     } catch (error) {
         store?.close()
         fail(`cannot start the hosted mode: ${error.message}`)

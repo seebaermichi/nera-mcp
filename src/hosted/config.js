@@ -25,6 +25,25 @@ export const LEGAL_ENV = Object.freeze({
     NERA_MCP_TERMS_URL: 'terms',
 })
 
+/**
+ * The optional environment variable with the token OpenAI's domain check
+ * expects at `/.well-known/openai-apps-challenge`.
+ */
+export const OPENAI_CHALLENGE_ENV = 'NERA_MCP_OPENAI_CHALLENGE'
+
+/** A domain-check token: printable ASCII, no whitespace, so the body is the token and nothing else. */
+const CHALLENGE_TOKEN = /^[\x21-\x7e]+$/
+
+/**
+ * Whether `text` can be served as OpenAI's domain-check token.
+ *
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function isChallengeToken(text) {
+    return CHALLENGE_TOKEN.test(text)
+}
+
 /** The first Node releases with an unflagged `node:sqlite` on the 22 and 23 lines. */
 const SQLITE_SINCE = Object.freeze({ 22: '22.13.0', 23: '23.4.0' })
 /** The floor for every other line: 24 and later have it from their first release, older lines never. */
@@ -54,8 +73,8 @@ export function hasNodeSqlite(version) {
  * in one error, so the operator fixes them in one go.
  *
  * @param {Record<string, string|undefined>} env usually `process.env`
- * @returns {{ issuer: string, db: string, tokenKey: string, githubClientId: string, githubClientSecret: string, legal: { imprint?: string, privacy?: string, terms?: string } }}
- * @throws {HostedConfigError} when a variable is missing or empty, or a legal page's URL is not https
+ * @returns {{ issuer: string, db: string, tokenKey: string, githubClientId: string, githubClientSecret: string, legal: { imprint?: string, privacy?: string, terms?: string }, openaiChallenge?: string }}
+ * @throws {HostedConfigError} when a variable is missing or empty, a legal page's URL is not https, or the domain-check token is malformed
  */
 export function readHostedConfig(env) {
     const missing = Object.keys(HOSTED_ENV).filter((name) => !env[name]?.trim())
@@ -70,7 +89,25 @@ export function readHostedConfig(env) {
         githubClientId: env.NERA_MCP_GITHUB_CLIENT_ID.trim(),
         githubClientSecret: env.NERA_MCP_GITHUB_CLIENT_SECRET.trim(),
         legal: readLegalUrls(env),
+        openaiChallenge: readOpenAiChallenge(env),
     }
+}
+
+/**
+ * Reads OpenAI's domain-check token, trimmed; unset or blank → `undefined`.
+ *
+ * @param {Record<string, string|undefined>} env
+ * @returns {string|undefined}
+ * @throws {HostedConfigError} naming the variable when the token holds whitespace or a non-printable character
+ */
+function readOpenAiChallenge(env) {
+    const text = env[OPENAI_CHALLENGE_ENV]?.trim()
+    if (!text) return undefined
+    if (!isChallengeToken(text)) {
+        throw new HostedConfigError(`${OPENAI_CHALLENGE_ENV} must be the token OpenAI shows for the domain check: ` +
+            'printable ASCII without spaces or line breaks.')
+    }
+    return text
 }
 
 /**

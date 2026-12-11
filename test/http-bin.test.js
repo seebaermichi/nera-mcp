@@ -161,6 +161,27 @@ describe('bin/nera-mcp.js --http', () => {
         expect(await bin.exited).toBe(0)
     }, EXIT_MS)
 
+    it('serves NERA_MCP_OPENAI_CHALLENGE at /.well-known/openai-apps-challenge, trimmed', async () => {
+        bin = startBin(['--http', '--port', '0'], { ...hostedEnv(dir), NERA_MCP_OPENAI_CHALLENGE: ' oai-token-123 \n' })
+        const base = `http://127.0.0.1:${await bin.listening}`
+
+        const response = await fetch(`${base}/.well-known/openai-apps-challenge`)
+
+        expect(response.status).toBe(200)
+        expect(await response.text()).toBe('oai-token-123')
+        bin.child.kill('SIGTERM')
+        expect(await bin.exited).toBe(0)
+    }, EXIT_MS)
+
+    it('exits 1 on a malformed NERA_MCP_OPENAI_CHALLENGE, naming the variable without quoting it', async () => {
+        bin = startBin(['--http', '--port', '0'], { ...hostedEnv(dir), NERA_MCP_OPENAI_CHALLENGE: 'secret token' })
+
+        expect(await bin.exited).toBe(1)
+        expect(bin.out.stderr).toContain('NERA_MCP_OPENAI_CHALLENGE must be the token OpenAI shows')
+        expect(bin.out.stderr).not.toContain('secret token')
+        expect(bin.out.stdout).toBe('')
+    }, EXIT_MS)
+
     it('exits 1 on a token key of the wrong size, without quoting it', async () => {
         const badKey = 'c2hvcnQta2V5'
         bin = startBin(['--http', '--port', '0'], { ...hostedEnv(dir), NERA_MCP_TOKEN_KEY: badKey })
@@ -323,7 +344,25 @@ describe('readHostedConfig', () => {
             githubClientId: 'Iv1.nera-test',
             githubClientSecret: CLIENT_SECRET,
             legal: {},
+            openaiChallenge: undefined,
         })
+    })
+
+    it('reads OpenAI\'s domain-check token, trimmed, and leaves a blank one out', () => {
+        expect(readHostedConfig({ ...hostedEnv('/srv'), NERA_MCP_OPENAI_CHALLENGE: ' abc_DEF-123.~ ' }).openaiChallenge).toBe('abc_DEF-123.~')
+        expect(readHostedConfig({ ...hostedEnv('/srv'), NERA_MCP_OPENAI_CHALLENGE: '  ' }).openaiChallenge).toBeUndefined()
+    })
+
+    it.each([
+        ['a space', 'abc def'],
+        ['a line break inside', 'abc\ndef'],
+        ['a non-ASCII character', 'abcä'],
+        ['a control character', 'abc\u0007'],
+    ])('refuses a domain-check token with %s, naming the variable', (_, value) => {
+        const read = () => readHostedConfig({ ...hostedEnv('/srv'), NERA_MCP_OPENAI_CHALLENGE: value })
+        expect(read).toThrow(HostedConfigError)
+        expect(read).toThrow(/^NERA_MCP_OPENAI_CHALLENGE must be the token OpenAI shows/)
+        expect(read).not.toThrow(value)
     })
 
     it('reads the legal pages\' URLs, trimmed, and leaves out the blank ones', () => {
