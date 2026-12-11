@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-11
+
+### Changed
+
+-   Hosted mode: `validate` calls `validateSite` of `@nera-static/validate` itself, and names the checkout as the validator's `root`, so the validator opens no file outside the checkout. The tool's result is unchanged: the checkout still refuses a configuration, a `layout` or an `include` that leaves the repository before the validator runs.
+-   `@nera-static/validate` is a direct dependency at `^1.13.0` (before, it came with `@nera-static/nera`), and the floors of `@nera-static/core` and `@nera-static/plugin-utils` are `^4.22.0` and `^1.14.0`, which validate 1.13.0 needs.
+-   The local `validate`, and the check `build` runs, report the new rule `path-outside-root` (error) for a site that reaches outside its own folder: a `layout`, an `include`/`extends`, a local theme, a configured folder or a symbolic link that leads out is no longer read. That is validate 1.13.0's default (`root` is the site folder); a theme package Node finds above the site, such as a linked or hoisted one, keeps working.
+
 ## [1.8.1] - 2026-12-11
 
 ### Changed

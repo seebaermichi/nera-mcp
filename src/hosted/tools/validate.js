@@ -1,10 +1,13 @@
 // The hosted `validate` (L7b): the validator of `nera validate`
 // over a temporary checkout of the site's draft (or of `main` when there is
-// none), made by src/hosted/checkout.js and deleted afterwards. The records
-// come back exactly as `validate({ cwd })` of `@nera-static/nera` returns
+// none), made by src/hosted/checkout.js and deleted afterwards. It calls
+// `validateSite` of `@nera-static/validate` itself, because `validate({ cwd })`
+// of `@nera-static/nera` takes no `root`, and names the checkout as the
+// validator's `root`: the validator then reads no file outside the checkout,
+// whatever its default is. The records come back as the validator returns
 // them, like the local tool's. There is no hosted `build`: it would run the
 // site's local plugins, which is user code, on the server.
-import { hasErrors, validate as neraValidate } from '@nera-static/nera'
+import { hasErrors, validateSite } from '@nera-static/validate'
 import { ok } from '../../results.js'
 import { countBySeverity } from '../../tools/cli.js'
 import { DRAFT_BRANCH } from '../repo.js'
@@ -18,9 +21,10 @@ import { createSiteAccess, hostedSiteInput, hostedTool } from './read.js'
  * @param {() => Promise<ReturnType<import('../repo.js').createRepoClient>>} ctx.repos the signed-in user's repository client
  * @param {string} ctx.userId the signed-in user, whose checkouts run one at a time
  * @param {ReturnType<typeof import('../checkout.js').createCheckouts>} ctx.checkouts
- * @param {typeof neraValidate} [ctx.validate] the validator (`@nera-static/nera`'s)
+ * @param {typeof validateSite} [ctx.validate] the validator (`@nera-static/validate`'s `validateSite`), called with
+ *     `{ cwd, root }`, both the checkout's site folder
  */
-export function registerHostedValidateTool(server, { repos, userId, checkouts, validate = neraValidate }) {
+export function registerHostedValidateTool(server, { repos, userId, checkouts, validate = validateSite }) {
     const { openSite } = createSiteAccess(repos)
 
     server.registerTool('validate', {
@@ -39,7 +43,7 @@ export function registerHostedValidateTool(server, { repos, userId, checkouts, v
         const results = await checkouts.withCheckout(
             userId,
             { client: target.client, site: target.site, ref: target.ref, signal },
-            (dir) => validate({ cwd: dir }),
+            (dir) => validate({ cwd: dir, root: dir }),
         )
         const counts = countBySeverity(results)
         const text = results.length

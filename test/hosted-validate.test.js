@@ -1,12 +1,17 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { validate } from '@nera-static/nera'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { tempDir, writeFiles } from '@nera-static/test-utils'
+import { validateSite } from '@nera-static/validate'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NPM_REGISTRY, checkoutEnv, createCheckouts } from '../src/hosted/checkout.js'
+import { createRepoClient } from '../src/hosted/repo.js'
+import { registerHostedValidateTool } from '../src/hosted/tools/validate.js'
 import { createRunner } from '../src/runner.js'
-import { connectHosted, fakeGitHub } from './helpers/fake-github.js'
+import { API, connectHosted, fakeGitHub } from './helpers/fake-github.js'
 import { expectError, SITE_PACKAGE, textOf } from './helpers.js'
 
 const SITE = 'octo/site'
@@ -149,7 +154,7 @@ const requestedUrls = () => registry.requests.map((request) => request.url)
 describe('validate', () => {
     it('returns the records of a local validate of the same site unchanged, with counts', async () => {
         const top = await useTarball(SITE_FILES)
-        const local = validate({ cwd: top })
+        const local = validateSite({ cwd: top, root: top })
         expect(local.some((record) => record.severity === 'error')).toBe(true)
 
         const result = await session.call('validate', { site: SITE })
@@ -164,6 +169,40 @@ describe('validate', () => {
         expect(textOf(result)).toMatch(/"octo\/site" \(main\) has 1 error\(s\)/)
         // a site without a theme package downloads nothing from the registry
         expect(registry.requests).toEqual([])
+        await expectNoCheckout()
+    })
+
+    it('calls the validator with the checkout\'s site folder as both cwd and root', async () => {
+        const received = []
+        const server = new McpServer({ name: 'nera-mcp-test-server', version: '0.0.0' })
+        registerHostedValidateTool(server, {
+            repos: async () => createRepoClient({ token: github.token, fetch: github.fetch, apiUrl: API }),
+            userId: 'user-1',
+            checkouts: checkouts(),
+            validate: (options) => {
+                received.push(options)
+                return []
+            },
+        })
+        const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+        const client = new Client({ name: 'nera-mcp-test', version: '0.0.0' })
+        await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
+        try {
+            const result = await client.callTool({ name: 'validate', arguments: { site: SITE } })
+            expect(result.isError).toBeFalsy()
+            expect(result.structuredContent).toMatchObject({ ok: true, results: [] })
+        } finally {
+            await client.close()
+            await server.close()
+        }
+
+        expect(received).toHaveLength(1)
+        const [{ cwd, root, ...others }] = received
+        expect(others).toEqual({})
+        expect(root).toBe(cwd)
+        // <checkoutsDir>/nera-mcp-checkout-<random>/site
+        expect(path.basename(cwd)).toBe('site')
+        expect(path.dirname(path.dirname(cwd))).toBe(checkoutsDir)
         await expectNoCheckout()
     })
 
@@ -193,7 +232,7 @@ describe('validate', () => {
         const files = themedSite(undefined, { 'package-lock.json': lockfile('1.0.0') })
         const top = await useTarball(files)
         writeFiles(path.join(top, 'node_modules', THEME), THEME_FILES)
-        const local = validate({ cwd: top })
+        const local = validateSite({ cwd: top, root: top })
         // pages/index.md finds its layout in the theme; only pages/broken.md is reported
         expect(local.map((record) => record.file)).toEqual(['pages/broken.md'])
 

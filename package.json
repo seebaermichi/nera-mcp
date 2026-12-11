@@ -1,6 +1,6 @@
 {
     "name": "@nera-static/mcp",
-    "version": "1.8.1",
+    "version": "1.9.0",
     "description": "A local MCP server for Nera: lets an AI assistant create, edit, build, validate, preview and publish Nera static sites under one folder",
     "type": "module",
     "bin": {
@@ -52,9 +52,10 @@
     },
     "dependencies": {
         "@modelcontextprotocol/sdk": "^1.32.2",
-        "@nera-static/core": "^4.21.0",
+        "@nera-static/core": "^4.22.0",
         "@nera-static/nera": "^1.34.0",
-        "@nera-static/plugin-utils": "^1.9.0",
+        "@nera-static/plugin-utils": "^1.14.0",
+        "@nera-static/validate": "^1.13.0",
         "express": "^5.3.0",
         "express-rate-limit": "^8.7.6",
         "semver": "^7.8.6",
