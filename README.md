@@ -234,6 +234,8 @@ location / {
 }
 ```
 
+If your nginx config answers `/favicon.ico` or `/favicon.svg` itself (Laravel Forge's default site config does, with `location = /favicon.ico { access_log off; log_not_found off; }`), replace those blocks with exact-match ones that `proxy_pass` to the server like `location /`: exact matches win over `location /`, so otherwise both paths stay a 404.
+
 Start the server with `--trust-proxy loopback`, so the rate limits count by the address nginx passes on. nginx's error log still quotes the full request line when the server cannot be reached; keep it readable by the operator only.
 
 ### Backups
