@@ -1,0 +1,22 @@
+{
+    "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+    "mcpServers": {
+        "nera": {
+            "type": "streamable-http",
+            "url": "https://mcp.nera-pro.app/mcp",
+            "extensions": {
+                "com.openai": {
+                    "auth": {
+                        "type": "oauth",
+                        "authorizationUrl": "https://mcp.nera-pro.app/authorize",
+                        "tokenUrl": "https://mcp.nera-pro.app/token",
+                        "registrationUrl": "https://mcp.nera-pro.app/register",
+                        "client": {
+                            "mode": "dcr"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

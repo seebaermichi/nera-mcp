@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 -   Hosted mode: the optional environment variable `NERA_MCP_OPENAI_CHALLENGE` holds the token of OpenAI's domain check, which the server answers at `/.well-known/openai-apps-challenge` as uncached plain text, the token alone, without authentication. Unset, that path is a 404. A token with spaces, line breaks or characters outside printable ASCII stops the server at start with a message naming the variable.
+-   `npm run openai-plugin` builds `dist/nera-openai-plugin-<version>.zip` for OpenAI's plugin directory (Agent Plugins format: `plugin.json` with the listing texts and the review test cases, `mcp.json` naming the hosted server at `https://mcp.nera-pro.app/mcp` with OAuth and dynamic client registration, and the icon). Its sources live in `directory/openai/`; the ZIP is not part of the npm package.
 
 ### Changed
 

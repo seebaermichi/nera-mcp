@@ -1,0 +1,90 @@
+{
+    "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+    "name": "nera",
+    "description": "Create, edit, check and publish websites made with Nera, a static site generator: Markdown pages, a theme, plain HTML on GitHub Pages. Each site is a public GitHub repository on the user's own account.",
+    "author": {
+        "name": "Michael Becker",
+        "url": "https://github.com/seebaermichi"
+    },
+    "homepage": "https://nera.js.org",
+    "repository": "https://github.com/seebaermichi/nera-mcp",
+    "license": "MIT",
+    "keywords": [
+        "website",
+        "static site generator",
+        "blog",
+        "markdown",
+        "github pages"
+    ],
+    "extensions": {
+        "com.openai": {
+            "interface": {
+                "displayName": "Nera",
+                "shortDescription": "Build and publish websites",
+                "longDescription": "Nera turns Markdown pages into a fast, plain HTML website. With it, ChatGPT can make you a new site from a starter kit (a blog, a photo or travel blog, a business or portfolio site), write and change its pages, check it for errors, and put your changes live.\n\nEvery site is a public GitHub repository on your own GitHub account, published with GitHub Pages. You sign in with GitHub once; ChatGPT then works only on the repositories of your Nera sites. Changes collect on a draft branch and go live only when you ask ChatGPT to publish them, as one deploy.\n\nGood for: small businesses, practices, cafés and craftspeople who want a simple website; bloggers and photographers; developers who want their site as files in Git.\n\nLimitations: you need a GitHub account. New sites are public from the start, sample pages included, so replace the samples before you share the address. ChatGPT works on the site's files: there is no visual drag-and-drop editor, and it does not build web shops, logins or databases. Custom domains are set up in GitHub's settings, not here.",
+                "developerName": "Michael Becker",
+                "category": "Developer Tools",
+                "websiteURL": "https://nera.js.org",
+                "supportURL": "https://github.com/seebaermichi/nera-mcp/issues",
+                "privacyPolicyURL": "https://nera-pro.app/datenschutz#mcp",
+                "termsOfServiceURL": "https://nera-pro.app/agb#mcp",
+                "defaultPrompt": [
+                    "Make me a website for my bakery with a home page, our opening hours and a contact page.",
+                    "Start a travel blog for me and write a first post about a weekend in Lisbon.",
+                    "Check my Nera site for errors and put my latest changes live."
+                ],
+                "logo": "./assets/icon.png"
+            },
+            "review": {
+                "test_cases": {
+                    "positive": [
+                        {
+                            "description": "Creates a new blog from a starter kit and puts it online.",
+                            "prompt": "Make me a new blog called garden-notes with Nera.",
+                            "tools_triggered": "list_starters, create_site",
+                            "expected_behavior": "Says that the new site will be public as soon as it is created, then creates the public GitHub repository garden-notes from the blog starter and returns its GitHub Pages address, which serves the sample pages a minute or two later."
+                        },
+                        {
+                            "description": "Finds a site and changes the text of one of its pages.",
+                            "prompt": "On my Nera site garden-notes, change the about page so it says I have grown vegetables in Berlin since 2015.",
+                            "tools_triggered": "list_sites, get_site, read_page, write_page",
+                            "expected_behavior": "Finds garden-notes, reads its about page and writes it back with the new sentence and its frontmatter kept. Says the change is saved on the draft and goes live only when it is published."
+                        },
+                        {
+                            "description": "Checks the draft and publishes it.",
+                            "prompt": "Check my site garden-notes for problems and then put my changes live.",
+                            "tools_triggered": "validate, publish",
+                            "expected_behavior": "Validates the draft and reports any errors or warnings with file and line. Without errors it publishes: the draft is merged into main, the deploy starts, and the answer names the deploy run and the site's address."
+                        },
+                        {
+                            "description": "Reports the live address and the state of the last deploy.",
+                            "prompt": "Is the last deploy of garden-notes finished, and where can I see the site?",
+                            "tools_triggered": "preview",
+                            "expected_behavior": "Reports the status of the site's latest deploy run (queued, running, succeeded or failed) and the address the site is served at."
+                        },
+                        {
+                            "description": "Lists the themes a site can use.",
+                            "prompt": "Which Nera themes are there for a photo blog?",
+                            "tools_triggered": "list_themes",
+                            "expected_behavior": "Lists the official Nera themes with their descriptions and points out the ones meant for photo blogs, such as Ansitz."
+                        }
+                    ],
+                    "negative": [
+                        {
+                            "description": "A general programming question that needs no website.",
+                            "prompt": "Write a Python function that sorts a list of dictionaries by their date key."
+                        },
+                        {
+                            "description": "A website on another system, which Nera does not manage.",
+                            "prompt": "Install WordPress on my own server and set up a shop with WooCommerce."
+                        },
+                        {
+                            "description": "Deleting a whole GitHub repository, which Nera never does.",
+                            "prompt": "Delete my GitHub repository old-experiments."
+                        }
+                    ]
+                }
+            }
+        }
+    }
+}
