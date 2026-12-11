@@ -187,6 +187,7 @@ export function registerLongRunningTools(server, ctx) {
             site: siteInput,
             stop: z.boolean().optional().describe('Stop the site\'s running preview instead of starting one. Default false.'),
         },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     }, tool(async ({ site, stop = false }) => {
         const resolved = await resolveSite(ctx, site)
         const key = `preview:${resolved.dir}`
@@ -238,6 +239,7 @@ export function registerLongRunningTools(server, ctx) {
             domain: z.string().optional().describe('A custom domain the user owns, e.g. `www.example.com`.'),
             private: z.boolean().optional().describe('Make a new repository private (GitHub Pages then needs a paid GitHub plan). Default false.'),
         },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     }, tool(async ({ site, ...options }) => {
         const resolved = await resolveSite(ctx, site)
         const key = `publish:${resolved.dir}`

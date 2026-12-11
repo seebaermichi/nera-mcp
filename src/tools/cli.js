@@ -108,6 +108,7 @@ export function registerCliTools(server, ctx) {
             title: z.string().optional().describe('The site\'s name as visitors see it (written to config/app.yaml).'),
             lang: z.string().optional().describe('The site\'s language code, e.g. `en` or `de`.'),
         },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     }, tool(async ({ name, starter, variant, theme, title, lang }, { signal }) => {
         const inRoot = name === '.' || name === './'
         if (!inRoot && !SITE_FOLDER.test(name)) {
@@ -171,6 +172,7 @@ export function registerCliTools(server, ctx) {
             site: siteInput,
             check: z.boolean().optional().describe('Also check the built HTML (accessibility, privacy, legal hints). Default false.'),
         },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     }, tool(async ({ site, check = false }, { signal }) => {
         const resolved = await resolveSite(ctx, site)
         const args = ['build', '--json', ...(check ? ['--check'] : [])]
@@ -196,7 +198,7 @@ export function registerCliTools(server, ctx) {
         title: 'Validate a Nera site',
         description: 'Checks a Nera site before building it, the way the build will read it: config/app.yaml and page frontmatter parse, every page has a `layout` that exists, every Pug include resolves, the theme is found. Returns one record per finding (`file`, `line`, `severity` error|warning, `rule`, `message` with the fix). Call it after editing pages, templates or configuration; fix every error, then build.',
         inputSchema: { site: siteInput },
-        annotations: { readOnlyHint: true },
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, tool(async ({ site }) => {
         const resolved = await resolveSite(ctx, site)
         const results = validate({ cwd: resolved.dir })
@@ -214,6 +216,7 @@ export function registerCliTools(server, ctx) {
             site: siteInput,
             plugin: z.string().describe('The plugin, as `@nera-static/plugin-<name>`, `plugin-<name>` or just `<name>` (e.g. `sitemap`, `tags`).'),
         },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     }, tool(async ({ site, plugin }, { signal }) => {
         const { name, pkg } = addPluginPackage(plugin)
         const resolved = await resolveSite(ctx, site)

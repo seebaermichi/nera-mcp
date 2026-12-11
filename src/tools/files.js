@@ -82,7 +82,7 @@ export function registerFileTools(server, ctx) {
         title: 'Read a page',
         description: 'Reads one page of a Nera site: its frontmatter (the YAML block at the top: `layout`, `title`, `description`, …) as JSON and its Markdown body. Call get_site first for the list of pages. To change the page, pass the frontmatter and body back to write_page.',
         inputSchema: { site: siteInput, path: pageInput },
-        annotations: { readOnlyHint: true },
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, tool(async ({ site, path: page }) => {
         const target = await resolvePage(ctx, site, page)
         const raw = await readText(target.file, target.path)
@@ -109,6 +109,7 @@ export function registerFileTools(server, ctx) {
             frontmatter: z.record(z.string(), z.unknown()).describe('The page\'s frontmatter as a JSON object; must contain `layout`.'),
             body: z.string().optional().describe('The page\'s Markdown content, without the frontmatter. Leave out to keep the existing body.'),
         },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     }, tool(async ({ site, path: page, frontmatter, body }) => {
         requireLayout(frontmatter)
         const target = await resolvePage(ctx, site, page)
@@ -127,7 +128,7 @@ export function registerFileTools(server, ctx) {
         title: 'Delete a page',
         description: 'Deletes one page (a Markdown file in the pages folder) of a Nera site. Links to it from other pages or the navigation are not changed — check them with validate afterwards.',
         inputSchema: { site: siteInput, path: pageInput },
-        annotations: { destructiveHint: true },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     }, tool(async ({ site, path: page }) => {
         const target = await resolvePage(ctx, site, page)
         try {
@@ -145,7 +146,7 @@ export function registerFileTools(server, ctx) {
         title: 'Read a site file',
         description: 'Reads a text file of a Nera site: configuration (`config/app.yaml`, `config/<plugin>.yaml`), Pug templates (`theme/views/…`), styles and scripts (`assets/…`), or any other text file in the site. For pages use read_page instead.',
         inputSchema: { site: siteInput, path: fileInput },
-        annotations: { readOnlyHint: true },
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, tool(async ({ site, path: input }) => {
         const target = await resolveFile(ctx, site, input)
         const stat = await statOrNull(target.file)
@@ -176,6 +177,7 @@ export function registerFileTools(server, ctx) {
             path: fileInput,
             content: z.string().describe('The complete new text of the file.'),
         },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     }, tool(async ({ site, path: input, content }) => {
         const target = await resolveFile(ctx, site, input)
         refuseSegments(input, target.path, NO_WRITE_SEGMENTS, 'npm manages; add plugins with add_plugin')
