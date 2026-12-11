@@ -74,6 +74,8 @@ describe('registration', () => {
         for (const tool of tools) {
             const { readOnlyHint, destructiveHint, openWorldHint } = tool.annotations ?? {}
             expect(tool.title, tool.name).toMatch(/\S/)
+            // Anthropic's directory reads the title from the annotations only
+            expect(tool.annotations.title, tool.name).toBe(tool.title)
             expect([readOnlyHint, destructiveHint, openWorldHint], tool.name).toEqual(expected[tool.name])
         }
     })

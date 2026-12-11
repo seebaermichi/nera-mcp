@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.1] - 2026-12-11
+
+### Fixed
+
+-   Every tool, hosted and local, carries its `title` in `annotations.title` too, not only as the tool's own `title`. Anthropic's connector directory reads the title from the annotations alone and flagged all 14 hosted tools with "Missing title annotation"; a directory listing now shows each tool by its title instead of its name.
+
 ## [1.11.0] - 2026-12-11
 
 ### Added

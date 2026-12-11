@@ -7,6 +7,7 @@ import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
 import { createRunner } from './runner.js'
 import { SERVER_INFO } from './server-info.js'
+import { titlesInAnnotations } from './tool-titles.js'
 import { registerCliTools } from './tools/cli.js'
 import { registerFileTools } from './tools/files.js'
 import { registerLongRunningTools } from './tools/long-running.js'
@@ -40,12 +41,12 @@ export async function createServer({
     timing,
 }) {
     const ctx = { root: await realRoot(root), runner, createSite, addPlugin, fetch, docsFile, processes, timing }
-    const server = new McpServer(
+    const server = titlesInAnnotations(new McpServer(
         { ...SERVER_INFO },
         {
             instructions: `Tools for Nera, a static site generator: a site is Markdown pages (pages/) rendered through Pug layouts into plain HTML. You work in ${ctx.root}. Start with list_sites; read get_site before editing a site. The prompts walk through whole tasks, the nera://docs/llms-full.txt resource holds the full documentation.`,
         },
-    )
+    ))
     registerSiteTools(server, ctx)
     registerFileTools(server, ctx)
     registerCliTools(server, ctx)
