@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.0] - 2026-12-11
+
+### Changed
+
+-   Every tool description, hosted and local, now only states what the tool does and returns: none tells the model what to call before or after it, or what to ask or tell the user ("Call get_site first", "Afterwards call validate, then publish", "say so to the user before calling it"). Anthropic's connector directory asks submitters to confirm that tool descriptions hold no instructions about model behaviour or other tools. The same guidance now lives in the server's `instructions` (the order of the tools, telling the user before `create_site` that the site is public at once, asking for its name and look) and in the tools' results, which keep naming the next step. Parameter descriptions of `create_site`'s `starter`, `variant` and `theme` no longer tell the model to ask the user.
+
 ## [1.11.1] - 2026-12-11
 
 ### Fixed

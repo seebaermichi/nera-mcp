@@ -80,7 +80,7 @@ async function resolveFile(ctx, site, input) {
 export function registerFileTools(server, ctx) {
     server.registerTool('read_page', {
         title: 'Read a page',
-        description: 'Reads one page of a Nera site: its frontmatter (the YAML block at the top: `layout`, `title`, `description`, …) as JSON and its Markdown body. Call get_site first for the list of pages. To change the page, pass the frontmatter and body back to write_page.',
+        description: 'Reads one page of a Nera site: its frontmatter (the YAML block at the top: `layout`, `title`, `description`, …) as JSON and its Markdown body, the same two parts a page is written with.',
         inputSchema: { site: siteInput, path: pageInput },
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, tool(async ({ site, path: page }) => {
@@ -102,12 +102,12 @@ export function registerFileTools(server, ctx) {
 
     server.registerTool('write_page', {
         title: 'Create or update a page',
-        description: 'Creates a page of a Nera site, or replaces an existing one. `frontmatter` becomes the YAML block at the top of the file and must contain `layout` (the Pug layout under the theme\'s views folder that renders the page, e.g. `pages/default.pug` — read an existing page to see which layouts the site uses); `title` and `description` are usual too. Keys you leave out are removed; comments and quoting of unchanged keys are kept. `body` is the Markdown content; leave it out to keep the existing body. Afterwards call validate, then build or preview.',
+        description: 'Creates a page of a Nera site, or replaces an existing one. `frontmatter` becomes the YAML block at the top of the file and must contain `layout` (the Pug layout under the theme\'s views folder that renders the page, e.g. `pages/default.pug`; the site\'s existing pages show which layouts it uses); `title` and `description` are usual too. Keys left out are removed; comments and quoting of unchanged keys are kept. `body` is the Markdown content; without it the existing body is kept.',
         inputSchema: {
             site: siteInput,
             path: pageInput,
             frontmatter: z.record(z.string(), z.unknown()).describe('The page\'s frontmatter as a JSON object; must contain `layout`.'),
-            body: z.string().optional().describe('The page\'s Markdown content, without the frontmatter. Leave out to keep the existing body.'),
+            body: z.string().optional().describe('The page\'s Markdown content, without the frontmatter. Without it the existing body is kept.'),
         },
         annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     }, tool(async ({ site, path: page, frontmatter, body }) => {
@@ -126,7 +126,7 @@ export function registerFileTools(server, ctx) {
 
     server.registerTool('delete_page', {
         title: 'Delete a page',
-        description: 'Deletes one page (a Markdown file in the pages folder) of a Nera site. Links to it from other pages or the navigation are not changed — check them with validate afterwards.',
+        description: 'Deletes one page (a Markdown file in the pages folder) of a Nera site. Links to it from other pages or the navigation are not changed.',
         inputSchema: { site: siteInput, path: pageInput },
         annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     }, tool(async ({ site, path: page }) => {
@@ -144,7 +144,7 @@ export function registerFileTools(server, ctx) {
 
     server.registerTool('read_file', {
         title: 'Read a site file',
-        description: 'Reads a text file of a Nera site: configuration (`config/app.yaml`, `config/<plugin>.yaml`), Pug templates (`theme/views/…`), styles and scripts (`assets/…`), or any other text file in the site. For pages use read_page instead.',
+        description: 'Reads a text file of a Nera site: configuration (`config/app.yaml`, `config/<plugin>.yaml`), Pug templates (`theme/views/…`), styles and scripts (`assets/…`), or any other text file in the site, as text.',
         inputSchema: { site: siteInput, path: fileInput },
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, tool(async ({ site, path: input }) => {
@@ -171,7 +171,7 @@ export function registerFileTools(server, ctx) {
 
     server.registerTool('write_file', {
         title: 'Create or update a site file',
-        description: 'Creates or replaces a text file of a Nera site: configuration (`config/app.yaml`, `config/<plugin>.yaml`), Pug templates (`theme/views/…`), styles and scripts (`assets/…`). Missing folders are created. Pages (Markdown in the pages folder) go through write_page instead; the output folder (`public/`) is rebuilt on every build, so nothing is written there. Afterwards call validate.',
+        description: 'Creates or replaces a text file of a Nera site: configuration (`config/app.yaml`, `config/<plugin>.yaml`), Pug templates (`theme/views/…`), styles and scripts (`assets/…`). Missing folders are created. Pages (Markdown in the pages folder) are refused here, as their frontmatter is checked by the page tools; so is the output folder (`public/`), which every build rebuilds.',
         inputSchema: {
             site: siteInput,
             path: fileInput,

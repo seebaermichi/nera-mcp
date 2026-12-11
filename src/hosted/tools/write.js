@@ -99,15 +99,14 @@ export function registerHostedWriteTools(server, { repos }) {
             `commit on the draft branch ${DRAFT_BRANCH} (created from main on the first change; nothing goes live ` +
             'until publish). `frontmatter` becomes the YAML block at the top of the file and must contain ' +
             '`layout` (the Pug layout under the theme\'s views folder that renders the page, e.g. ' +
-            '`pages/default.pug` — read an existing page to see which layouts the site uses); `title` and ' +
-            '`description` are usual too. Keys you leave out are removed; comments and quoting of unchanged keys ' +
-            'are kept. `body` is the Markdown content; leave it out to keep the existing body. Afterwards call ' +
-            'validate, then publish.',
+            '`pages/default.pug`; the site\'s existing pages show which layouts it uses); `title` and ' +
+            '`description` are usual too. Keys left out are removed; comments and quoting of unchanged keys ' +
+            'are kept. `body` is the Markdown content; without it the existing body is kept.',
         inputSchema: {
             site: hostedSiteInput,
             path: pageInput,
             frontmatter: z.record(z.string(), z.unknown()).describe('The page\'s frontmatter as a JSON object; must contain `layout`.'),
-            body: z.string().optional().describe('The page\'s Markdown content, without the frontmatter. Leave out to keep the existing body.'),
+            body: z.string().optional().describe('The page\'s Markdown content, without the frontmatter. Without it the existing body is kept.'),
             message: messageInput,
         },
         annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
@@ -139,9 +138,9 @@ export function registerHostedWriteTools(server, { repos }) {
         description: 'Creates or replaces a text file of a Nera site in a GitHub repository, as one commit on the ' +
             `draft branch ${DRAFT_BRANCH} (created from main on the first change; nothing goes live until publish): ` +
             'configuration (`config/app.yaml`, `config/<plugin>.yaml`), Pug templates (`theme/views/…`), ' +
-            'styles and scripts (`assets/…`). Pages (Markdown in the pages folder) go through write_page instead; ' +
-            'the output folder (`public/`) is rebuilt on every build, so nothing is written there. Afterwards call ' +
-            'validate, then publish.',
+            'styles and scripts (`assets/…`). Pages (Markdown in the pages folder) are refused here, as their ' +
+            'frontmatter is checked by the page tools; so is the output folder (`public/`), which every build ' +
+            'rebuilds.',
         inputSchema: {
             site: hostedSiteInput,
             path: fileInput,
@@ -178,7 +177,7 @@ export function registerHostedWriteTools(server, { repos }) {
         title: 'Delete a page',
         description: 'Deletes one page (a Markdown file in the pages folder) of a Nera site in a GitHub repository, ' +
             `as one commit on the draft branch ${DRAFT_BRANCH} (nothing goes live until publish). Links to it from ` +
-            'other pages or the navigation are not changed — check them with validate afterwards, then publish.',
+            'other pages or the navigation are not changed.',
         inputSchema: { site: hostedSiteInput, path: pageInput, message: messageInput },
         annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     }, hostedTool(async ({ site, path: page, message }) => {

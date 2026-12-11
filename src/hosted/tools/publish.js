@@ -115,13 +115,13 @@ export function registerHostedPublishTools(server, { repos, sleep = sleepFor }) 
 
     server.registerTool('publish', {
         title: 'Publish the draft',
-        description: 'Puts a Nera site\'s unpublished changes live. Every write_page, write_file and delete_page ' +
-            `commits to the draft branch ${DRAFT_BRANCH} of the site's GitHub repository; publish merges that draft ` +
+        description: 'Puts a Nera site\'s unpublished changes live. Every change this server makes is committed ' +
+            `to the draft branch ${DRAFT_BRANCH} of the site's GitHub repository; publishing merges that draft ` +
             `into ${BASE_BRANCH} in one push and deletes it. The push starts the site's deploy workflow ` +
             `(${DEPLOY_WORKFLOW_PATH}, GitHub Actions), which builds the site and deploys it to GitHub ` +
-            'Pages or Netlify, once for all changes since the last publish. Call validate first and fix its errors. ' +
+            'Pages or Netlify, once for all changes since the last publish. ' +
             'Returns the merge commit, the deploy run (status and address; it takes a minute or two) and the address ' +
-            'the site is served at; call preview later to see whether the run succeeded. Without unpublished changes ' +
+            'the site is served at. Without unpublished changes ' +
             'nothing is pushed and only the latest run is reported.',
         inputSchema: {
             site: hostedSiteInput,
@@ -171,8 +171,8 @@ export function registerHostedPublishTools(server, { repos, sleep = sleepFor }) 
         description: 'Shows where a Nera site in a GitHub repository is live and how its last deploy went: the ' +
             'address it is served at (GitHub Pages, else `origin` in config/app.yaml), the latest run of its ' +
             `deploy workflow (${DEPLOY_WORKFLOW_PATH}: status, conclusion, address) and how many ` +
-            `changes wait unpublished on the draft branch ${DRAFT_BRANCH}. Call it after publish to see whether the ` +
-            'deploy succeeded; unpublished changes are not visible at the address until publish.',
+            `changes wait unpublished on the draft branch ${DRAFT_BRANCH}. Unpublished changes are not visible at ` +
+            'the address.',
         inputSchema: { site: hostedSiteInput },
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, hostedTool(async ({ site }) => {

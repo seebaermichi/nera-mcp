@@ -77,7 +77,13 @@ export function createHostedServer({
     const server = titlesInAnnotations(new McpServer(
         serverInfo(issuer),
         {
-            instructions: 'Tools for Nera, a static site generator: a site is Markdown pages rendered through Pug layouts into plain HTML. This hosted server works on your Nera sites in GitHub repositories: create_site makes a new one from a starter kit and puts it online with GitHub Pages at once (the starter\'s sample pages are public a minute or two later), list_sites finds the ones you have, get_site describes one, read_page and read_file read its files, write_page, write_file and delete_page change them as one commit each on the draft branch nera-draft, which goes live only with publish, validate checks the draft, publish merges the draft into main so the site\'s GitHub Actions workflow builds and deploys it once, and preview shows the live address and how the last deploy went. It also lists the Nera starter kits, themes and plugins. The full documentation is the resource nera://docs/llms-full.txt (online at https://nera.js.org/llms-full.txt).',
+            instructions: 'Tools for Nera, a static site generator: a site is Markdown pages rendered through Pug layouts into plain HTML. This hosted server works on your Nera sites in GitHub repositories: create_site makes a new one from a starter kit and puts it online with GitHub Pages at once (the starter\'s sample pages are public a minute or two later), list_sites finds the ones you have, get_site describes one, read_page and read_file read its files, write_page, write_file and delete_page change them as one commit each on the draft branch nera-draft, which goes live only with publish, validate checks the draft, publish merges the draft into main so the site\'s GitHub Actions workflow builds and deploys it once, and preview shows the live address and how the last deploy went. It also lists the Nera starter kits, themes and plugins. The full documentation is the resource nera://docs/llms-full.txt (online at https://nera.js.org/llms-full.txt). ' +
+                'How to work with them: start with list_sites; when the user has no site, list_starters shows the ' +
+                'starter kits. Before create_site, tell the user that the new site is public at once, sample pages ' +
+                'included, and ask for its name (and, for a starter with `variants`, which look). Call get_site before ' +
+                'editing a site; change a page by passing what read_page returned, edited, to write_page, and other ' +
+                'files through read_file and write_file. After changes call validate and fix every error, then ' +
+                'publish; preview shows whether the deploy succeeded.',
         },
     ))
     registerCatalogTools(server, { fetch }, { hosted: true })

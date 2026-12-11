@@ -44,7 +44,14 @@ export async function createServer({
     const server = titlesInAnnotations(new McpServer(
         { ...SERVER_INFO },
         {
-            instructions: `Tools for Nera, a static site generator: a site is Markdown pages (pages/) rendered through Pug layouts into plain HTML. You work in ${ctx.root}. Start with list_sites; read get_site before editing a site. The prompts walk through whole tasks, the nera://docs/llms-full.txt resource holds the full documentation.`,
+            instructions: `Tools for Nera, a static site generator: a site is Markdown pages (pages/) rendered through Pug layouts into plain HTML. You work in ${ctx.root}. Start with list_sites; read get_site before editing a site. The prompts walk through whole tasks, the nera://docs/llms-full.txt resource holds the full documentation. ` +
+                'How to work with them: when list_sites finds no site, create_site makes one (list_starters shows the ' +
+                'starter kits; for a starter with `variants`, ask the user which look). Call get_site before editing ' +
+                'a site; change a page by passing what read_page returned, edited, to write_page, and other files ' +
+                'through read_file and write_file. After changes call validate and fix every error, then build or ' +
+                'preview. add_plugin installs a plugin from list_plugins; its templates take effect once a layout ' +
+                'includes them. publish puts a site online: show the user the sign-in code and address it returns, ' +
+                'then call it again until it reports `published`.',
         },
     ))
     registerSiteTools(server, ctx)

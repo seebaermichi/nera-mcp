@@ -99,12 +99,12 @@ function addPluginPackage(spec) {
 export function registerCliTools(server, ctx) {
     server.registerTool('create_site', {
         title: 'Create a Nera site',
-        description: 'Creates a new Nera static site in a new folder of the root folder (like `nera new`), installs its packages and returns the folder to pass as `site` to every other tool. Pick a starter from list_starters (`blank`, `blog`, `business`, `portfolio`) to begin with sample pages and a theme (for a starter with `variants`, also the user\'s choice of look as `variant`), or a theme from list_themes; with neither you get a minimal site. This can take a minute (npm install). A starter\'s suggested first steps come back as `firstSteps`. Afterwards call get_site, then edit pages with write_page.',
+        description: 'Creates a new Nera static site in a new folder of the root folder (like `nera new`), installs its packages and returns the folder as `site`. A starter (`blank`, `blog`, `business`, `portfolio`) brings sample pages and a theme, and a starter with several looks takes one as `variant`; a theme alone brings only the look; with neither the site is minimal. It can take a minute (npm install). A starter\'s suggested first steps come back as `firstSteps`.',
         inputSchema: {
             name: z.string().describe('The new folder, created directly in the root: letters, digits, `.`, `-`, `_` (e.g. `my-bakery`). `.` creates the site in the root itself, which must then be empty.'),
-            starter: z.string().optional().describe('A starter kit from list_starters, e.g. `blog` or `@nera-static/starter-business`. Leave out for a minimal site.'),
-            variant: z.string().optional().describe('One look of the starter, for a starter whose list_starters entry has `variants`: ask the user which look they want and pass its `id` (e.g. `werkbank`). Needs `starter`; left out, the starter\'s default look is used.'),
-            theme: z.string().optional().describe('A theme from list_themes, e.g. `blog` or `@nera-static/theme-business`, when no starter is given (a starter brings its own theme).'),
+            starter: z.string().optional().describe('A starter kit by name, e.g. `blog` or `@nera-static/starter-business`. Without it (and without `theme`) the site is minimal.'),
+            variant: z.string().optional().describe('One look of the starter, for a starter whose catalog entry has `variants`: the `id` of one of them (e.g. `werkbank`). Needs `starter`; without it the starter\'s default look is used.'),
+            theme: z.string().optional().describe('A theme by name, e.g. `blog` or `@nera-static/theme-business`, for a site without a starter (a starter brings its own theme).'),
             title: z.string().optional().describe('The site\'s name as visitors see it (written to config/app.yaml).'),
             lang: z.string().optional().describe('The site\'s language code, e.g. `en` or `de`.'),
         },
@@ -167,7 +167,7 @@ export function registerCliTools(server, ctx) {
 
     server.registerTool('build', {
         title: 'Build a Nera site',
-        description: 'Builds a Nera site (`nera build`): renders its Markdown pages through their layouts into plain HTML in its output folder (`public/`), which is what gets published. With `check: true` it then checks the built HTML for accessibility, privacy and legal problems and returns those findings. Call validate first to catch broken layouts and YAML; call preview to look at the result in a browser.',
+        description: 'Builds a Nera site (`nera build`): renders its Markdown pages through their layouts into plain HTML in its output folder (`public/`), which is what gets published. With `check: true` it then checks the built HTML for accessibility, privacy and legal problems and returns those findings.',
         inputSchema: {
             site: siteInput,
             check: z.boolean().optional().describe('Also check the built HTML (accessibility, privacy, legal hints). Default false.'),
@@ -196,7 +196,7 @@ export function registerCliTools(server, ctx) {
 
     server.registerTool('validate', {
         title: 'Validate a Nera site',
-        description: 'Checks a Nera site before building it, the way the build will read it: config/app.yaml and page frontmatter parse, every page has a `layout` that exists, every Pug include resolves, the theme is found. Returns one record per finding (`file`, `line`, `severity` error|warning, `rule`, `message` with the fix). Call it after editing pages, templates or configuration; fix every error, then build.',
+        description: 'Checks a Nera site before building it, the way the build will read it: config/app.yaml and page frontmatter parse, every page has a `layout` that exists, every Pug include resolves, the theme is found. Returns one record per finding (`file`, `line`, `severity` error|warning, `rule`, `message` with the fix).',
         inputSchema: { site: siteInput },
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, tool(async ({ site }) => {
@@ -211,7 +211,7 @@ export function registerCliTools(server, ctx) {
 
     server.registerTool('add_plugin', {
         title: 'Add a Nera plugin',
-        description: 'Installs an official Nera plugin into a site (npm install), copies its default configuration to `config/<name>.yaml` when the site has none, and copies its Pug templates to `views/vendor/plugin-<name>/` when it ships any. Call list_plugins for the catalog. Afterwards read the plugin\'s config with read_file and include its templates in a layout with write_file, then validate.',
+        description: 'Installs an official Nera plugin into a site (npm install), copies its default configuration to `config/<name>.yaml` when the site has none, and copies its Pug templates to `views/vendor/plugin-<name>/` when it ships any. The templates take effect once a layout includes them.',
         inputSchema: {
             site: siteInput,
             plugin: z.string().describe('The plugin, as `@nera-static/plugin-<name>`, `plugin-<name>` or just `<name>` (e.g. `sitemap`, `tags`).'),

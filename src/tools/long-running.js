@@ -182,7 +182,7 @@ export function registerLongRunningTools(server, ctx) {
 
     server.registerTool('preview', {
         title: 'Preview a Nera site',
-        description: 'Builds a Nera site and serves it on this computer (`nera dev`), rebuilding whenever a page, template or setting changes, and returns the local address (e.g. http://localhost:3000/) for the user to open in a browser. Calling it again for the same site returns the running server\'s address. After a change the user may need to reload the page in the browser to see it. Pass `stop: true` to stop it. The server stops when this MCP server closes. If it fails, call validate to find the cause.',
+        description: 'Builds a Nera site and serves it on this computer (`nera dev`), rebuilding whenever a page, template or setting changes, and returns the local address (e.g. http://localhost:3000/) for the user to open in a browser. Calling it again for the same site returns the running server\'s address. After a change the page in the browser may need a reload to show it. `stop: true` stops it. The server stops when this MCP server closes.',
         inputSchema: {
             site: siteInput,
             stop: z.boolean().optional().describe('Stop the site\'s running preview instead of starting one. Default false.'),
@@ -231,7 +231,7 @@ export function registerLongRunningTools(server, ctx) {
 
     server.registerTool('publish', {
         title: 'Publish a Nera site',
-        description: 'Puts a Nera site online (`nera publish`): signs in to GitHub, pushes the site to a GitHub repository and lets GitHub Actions build and deploy it to GitHub Pages (the default) or Netlify, then returns the live address. It runs in the background: the first call starts it and usually returns `action_required` with a sign-in code and a web address the user must open (GitHub sign-in, installing the Nera Static app, or Netlify authorization). Show the user exactly that, then call publish again with the same site — each call reports the current state (`action_required`, `running`) until it returns `published` with the live URL, or an error. `target`, `repo`, `domain` and `private` apply when a run starts; a call while one runs only reports on it. Run build first so you know the site builds.',
+        description: 'Puts a Nera site online (`nera publish`): signs in to GitHub, pushes the site to a GitHub repository and lets GitHub Actions build and deploy it to GitHub Pages (the default) or Netlify, then returns the live address. It runs in the background: the first call starts it and usually returns `action_required` with a sign-in code and a web address the user must open (GitHub sign-in, installing the Nera Static app, or Netlify authorization). Each further call for the same site reports the current state (`action_required`, `running`) until it returns `published` with the live URL, or an error. `target`, `repo`, `domain` and `private` apply when a run starts; a call while one runs only reports on it.',
         inputSchema: {
             site: siteInput,
             target: z.enum(PUBLISH_TARGETS).optional().describe('Where to host the site: `github-pages` (free, the default) or `netlify`. Leave out to keep the host the site was published to before.'),

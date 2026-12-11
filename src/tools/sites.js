@@ -167,7 +167,7 @@ export async function findSites(root) {
 export function registerSiteTools(server, ctx) {
     server.registerTool('list_sites', {
         title: 'List Nera sites',
-        description: 'Lists the Nera static sites in the folder this server works in. A Nera site is a folder whose package.json depends on @nera-static/nera; its pages are Markdown files in pages/, rendered through Pug layouts into plain HTML. Call this first to find the `site` value every other tool takes; if it returns no sites, call create_site.',
+        description: 'Lists the Nera static sites in the folder this server works in. A Nera site is a folder whose package.json depends on @nera-static/nera; its pages are Markdown files in pages/, rendered through Pug layouts into plain HTML. Each site comes back as `site`, the value the site tools of this server take.',
         inputSchema: {},
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, tool(async () => {
@@ -180,7 +180,7 @@ export function registerSiteTools(server, ctx) {
 
     server.registerTool('get_site', {
         title: 'Describe a Nera site',
-        description: 'Describes one Nera site: its configuration from config/app.yaml, the folders the build uses, its theme, its installed plugins and the list of its pages (Markdown files). Call it before editing a site so you know which pages exist; then use read_page / write_page for pages and read_file / write_file for configuration, layouts and styles.',
+        description: 'Describes one Nera site: its configuration from config/app.yaml, the folders the build uses, its theme, its installed plugins and the list of its pages (Markdown files).',
         inputSchema: { site: siteInput },
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, tool(async ({ site }) => {

@@ -47,9 +47,9 @@ export async function readCatalog(ctx, kindName) {
 
 /** What each catalog tool says about itself on the local server, where create_site makes a folder and add_plugin installs. */
 const DESCRIPTIONS = {
-    starters: 'Lists the Nera starter kits on npm: ready-to-edit sites with sample pages, a theme and plugins (e.g. `blog`, `business`, `portfolio`, `blank`). Call it before create_site when the user wants a site of a certain kind, and pass the chosen entry\'s `name` as `starter`. Some starters come in several looks: their entry carries `variants` (`[{ id, label }]`); ask the user which look fits and pass its `id` as `variant` to create_site (left out, the starter\'s default look is used). Without a network connection it lists the official starters only.',
-    themes: 'Lists the Nera themes on npm: the layouts and styles of a site, installable as a package. A starter already brings its theme; use this only for create_site without a starter, and pass the chosen entry\'s `name` as `theme`.',
-    plugins: 'Lists the Nera plugins on npm: features such as navigation, tags, a sitemap, a feed, image resizing, code highlighting or a contact form. Call it when the user wants a feature the site lacks; official plugins (`official: true`) are installed with add_plugin by their `name`.',
+    starters: 'Lists the Nera starter kits on npm: ready-to-edit sites with sample pages, a theme and plugins (e.g. `blog`, `business`, `portfolio`, `blank`). An entry\'s `name` is the `starter` a new site is created from. Some starters come in several looks: their entry carries `variants` (`[{ id, label }]`), and a look\'s `id` is the `variant` (without one, the starter\'s default look is used). Without a network connection it lists the official starters only.',
+    themes: 'Lists the Nera themes on npm: the layouts and styles of a site, installable as a package. A starter already brings its theme; a site created without a starter takes an entry\'s `name` as its `theme`.',
+    plugins: 'Lists the Nera plugins on npm: features such as navigation, tags, a sitemap, a feed, image resizing, code highlighting or a contact form. Official plugins (`official: true`) are installed into a site by their `name`.',
 }
 
 /**
@@ -59,15 +59,15 @@ const DESCRIPTIONS = {
  */
 const HOSTED = {
     starters: {
-        description: 'Lists the Nera starter kits on npm: ready-to-edit sites with sample pages, a theme and plugins (e.g. `blog`, `business`, `portfolio`, `blank`). Call it before create_site when the user wants a site of a certain kind, and pass the chosen entry\'s `name` as `starter`. create_site here takes official starters only (`official: true`). Some starters come in several looks: their entry carries `variants` (`[{ id, label }]`); ask the user which look fits and pass its `id` as `variant` to create_site (left out, the starter\'s default look is used). When the npm registry cannot be reached it lists the official starters only.',
+        description: 'Lists the Nera starter kits on npm: ready-to-edit sites with sample pages, a theme and plugins (e.g. `blog`, `business`, `portfolio`, `blank`). An entry\'s `name` is the `starter` a new site is created from; this server creates sites from official starters only (`official: true`). Some starters come in several looks: their entry carries `variants` (`[{ id, label }]`), and a look\'s `id` is the `variant` (without one, the starter\'s default look is used). When the npm registry cannot be reached it lists the official starters only.',
         next: 'Pass `name` of an official starter (`official: true`) as `starter` to create_site; for an entry with `variants`, ask the user which look they want and pass its `id` as `variant`.',
     },
     themes: {
-        description: 'Lists the Nera themes on npm: the layouts and styles of a site, installable as a package. Use it to tell the user which themes exist. create_site here takes no theme: a new site gets its look from its starter (list_starters; a starter with several looks lists them as `variants`), and get_site names the theme of an existing site.',
+        description: 'Lists the Nera themes on npm: the layouts and styles of a site, installable as a package. On this server a new site gets its look from its starter (a starter with several looks lists them as `variants`), and an existing site names its theme in config/app.yaml.',
         next: 'create_site takes no theme here: a new site gets its look from a starter (list_starters).',
     },
     plugins: {
-        description: 'Lists the Nera plugins on npm: features such as navigation, tags, a sitemap, a feed, image resizing, code highlighting or a contact form. Call it when the user asks which features exist. This server has no tool that installs a plugin into a site: a starter brings its plugins, and get_site lists the ones a site has.',
+        description: 'Lists the Nera plugins on npm: features such as navigation, tags, a sitemap, a feed, image resizing, code highlighting or a contact form. This server installs no plugin into a site: a site gets its plugins from its starter.',
         next: 'This server has no tool that installs a plugin; get_site lists the plugins a site already has.',
     },
 }

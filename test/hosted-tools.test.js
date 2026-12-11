@@ -11,6 +11,13 @@ import { repoFolder, treeFolders } from '../src/hosted/tools/read.js'
 import { API, connectHosted, fakeGitHub } from './helpers/fake-github.js'
 import { expectError, SITE_PACKAGE, textOf } from './helpers.js'
 
+/** Wording that instructs the model or points it to another tool, which Anthropic's directory refuses in a description. */
+const INSTRUCTION = new RegExp([
+    String.raw`\bcall (list_|get_|read_|write_|delete_|create_|validate|publish|preview|build|add_plugin)`,
+    'ask the user', 'afterwards', 'say so to the user', 'show the user', String.raw`instead\b`,
+    String.raw`\bthen (validate|publish|build)`,
+].join('|'), 'i')
+
 const SITE = 'octo/site'
 const USER = 'user-1'
 
@@ -76,6 +83,8 @@ describe('registration', () => {
             expect(tool.title, tool.name).toMatch(/\S/)
             // Anthropic's directory reads the title from the annotations only
             expect(tool.annotations.title, tool.name).toBe(tool.title)
+            // Anthropic's directory: descriptions state what a tool does, they do not instruct the model
+            expect(tool.description, tool.name).not.toMatch(INSTRUCTION)
             expect([readOnlyHint, destructiveHint, openWorldHint], tool.name).toEqual(expected[tool.name])
         }
     })
@@ -199,7 +208,7 @@ describe('resources and prompts', () => {
         const { tools } = await client.listTools()
         const description = (name) => tools.find((tool) => tool.name === name).description
         expect(description('list_starters')).toMatch(/official starters only[\s\S]*`variants`[\s\S]*`variant`/)
-        expect(description('list_themes')).toMatch(/create_site here takes no theme/)
+        expect(description('list_themes')).toMatch(/a new site gets its look from its starter/)
         expect(description('list_themes')).not.toMatch(/`theme`/)
         expect(description('list_plugins')).not.toMatch(/add_plugin/)
         const themes = await client.callTool({ name: 'list_themes', arguments: {} })

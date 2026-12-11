@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { connect, makeRoot } from './helpers.js'
 
+/** Wording that instructs the model or points it to another tool, which Anthropic's directory refuses in a description. */
+const INSTRUCTION = new RegExp([
+    String.raw`\bcall (list_|get_|read_|write_|delete_|create_|validate|publish|preview|build|add_plugin)`,
+    'ask the user', 'afterwards', 'say so to the user', 'show the user', String.raw`instead\b`,
+    String.raw`\bthen (validate|publish|build)`,
+].join('|'), 'i')
+
 let session
 
 beforeEach(async () => {
@@ -47,6 +54,8 @@ describe('the local tools\' annotations', () => {
             expect(tool.title, tool.name).toMatch(/\S/)
             // Anthropic's directory reads the title from the annotations only
             expect(tool.annotations.title, tool.name).toBe(tool.title)
+            // Anthropic's directory: descriptions state what a tool does, they do not instruct the model
+            expect(tool.description, tool.name).not.toMatch(INSTRUCTION)
             expect([readOnlyHint, destructiveHint, openWorldHint], tool.name).toEqual(expected[tool.name])
         }
     })

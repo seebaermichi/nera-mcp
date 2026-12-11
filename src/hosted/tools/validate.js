@@ -36,8 +36,7 @@ export function registerHostedValidateTool(server, { repos, userId, checkouts, v
             'page frontmatter parse, every page has a `layout` that exists, every Pug include resolves, the theme ' +
             'is found, and none of these paths leaves the repository (rule `path-outside-root`). Returns one ' +
             'record per finding (`file`, `line`, `severity` error|warning, `rule`, ' +
-            '`message` with the fix). Call it after write_page, write_file or delete_page; fix every error, then ' +
-            'call publish. It takes a few seconds: the repository is downloaded for the check, plus the theme ' +
+            '`message` with the fix). It takes a few seconds: the repository is downloaded for the check, plus the theme ' +
             'package when config/app.yaml names one (nothing is installed or run).',
         inputSchema: { site: hostedSiteInput },
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },

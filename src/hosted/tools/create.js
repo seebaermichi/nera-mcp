@@ -188,18 +188,16 @@ export function registerHostedCreateTool(server, {
         description: 'Creates a new Nera static site as a public GitHub repository on the user\'s account and puts ' +
             'it online: it makes the repository, switches GitHub Pages on and commits the site (like `nera new`), ' +
             'with its deploy workflow, in one commit. That commit starts the first deploy, so a minute or two later ' +
-            'the site is public at the returned `url`, for anyone, with the starter\'s sample pages as they are: ' +
-            'say so to the user before calling it. Pick a starter from list_starters (e.g. `blank`, `blog`, ' +
-            '`business`, `portfolio`) to begin with sample pages and a theme (for a starter with `variants`, also ' +
-            'the user\'s choice of look as `variant`); without one you get a minimal site. Ask the user for the ' +
-            'name first: it becomes the repository\'s name and part of the address. This can take a minute (the ' +
-            'site\'s packages are resolved). Returns `site` (owner/name) to pass to every other tool, and the ' +
-            'starter\'s suggested first steps as `firstSteps`. Afterwards call get_site, edit pages with ' +
-            'write_page, then validate and publish; preview shows how the deploy went.',
+            'the site is public at the returned `url`, for anyone, with the starter\'s sample pages as they are. ' +
+            '`name` becomes the repository\'s name and part of the address. A starter (e.g. `blank`, `blog`, ' +
+            '`business`, `portfolio`) brings sample pages and a theme, and a starter with several looks takes one ' +
+            'as `variant`; without a starter the site is minimal. It can take a minute (the site\'s packages are ' +
+            'resolved). Returns `site` (owner/name), `url`, and the starter\'s suggested first steps as ' +
+            '`firstSteps`.',
         inputSchema: {
             name: z.string().describe('The new repository\'s name, also the site\'s package name: letters, digits, `.`, `-`, `_`, starting with a letter or digit (e.g. `my-bakery`). The site is served at `https://<account>.github.io/<name>/`.'),
-            starter: z.string().optional().describe('An official starter kit from list_starters, e.g. `blog` or `@nera-static/starter-business`. Leave out for a minimal site.'),
-            variant: z.string().optional().describe('One look of the starter, for a starter whose list_starters entry has `variants`: ask the user which look they want and pass its `id` (e.g. `werkbank`). Needs `starter`; left out, the starter\'s default look is used.'),
+            starter: z.string().optional().describe('An official starter kit by name, e.g. `blog` or `@nera-static/starter-business`. Without it the site is minimal.'),
+            variant: z.string().optional().describe('One look of the starter, for a starter whose catalog entry has `variants`: the `id` of one of them (e.g. `werkbank`). Needs `starter`; without it the starter\'s default look is used.'),
             title: z.string().optional().describe('The site\'s name as visitors see it (written to config/app.yaml).'),
             lang: z.string().optional().describe('The site\'s language code, e.g. `en` or `de`.'),
         },
