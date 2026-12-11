@@ -26,8 +26,8 @@
                 "category": "Developer Tools",
                 "websiteURL": "https://nera.js.org",
                 "supportURL": "https://github.com/seebaermichi/nera-mcp/issues",
-                "privacyPolicyURL": "https://nera-pro.app/datenschutz#mcp",
-                "termsOfServiceURL": "https://nera-pro.app/agb#mcp",
+                "privacyPolicyURL": "https://nera-pro.app/privacy#mcp",
+                "termsOfServiceURL": "https://nera-pro.app/terms#mcp",
                 "defaultPrompt": [
                     "Make me a website for my bakery with a home page, our opening hours and a contact page.",
                     "Start a travel blog for me and write a first post about a weekend in Lisbon.",
