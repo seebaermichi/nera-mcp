@@ -2,28 +2,32 @@
 // hosted server builds nothing and runs no npm: it downloads a site's tarball
 // from GitHub, unpacks it with the system `tar` into a fresh folder, deletes
 // every symbolic link (and anything else that is not a plain file or folder),
-// refuses a config that points the validator outside the checkout, downloads
-// the one theme package `config/app.yaml` names from the npm registry (nothing
-// else: the validator needs node_modules only to find the theme), refuses a
-// layout or Pug include/extends that leaves the checkout, hands the folder to
-// the caller and removes it again, whatever happened. Each user runs one
-// checkout at a time. No code of the site or the theme runs: nothing is
-// installed, and the validator reads files, it imports none.
-import fssync from 'node:fs'
+// downloads the one theme package `config/app.yaml` names from the npm
+// registry (nothing else: the validator needs node_modules only to find the
+// theme), hands the folder to the caller and removes it again, whatever
+// happened. Each user runs one checkout at a time. No code of the site or the
+// theme runs: nothing is installed, and the validator reads files, it imports
+// none.
+//
+// The checkout resolves no path of the site. A `folders.<key>`, a local
+// `theme:`, a page's `layout:` or a Pug include/extends that leaves the
+// checkout is the validator's to report (`path-outside-root`, since the caller
+// names the checkout as its `root`). Two guards stay here, because the
+// validator trusts a theme package wherever Node finds it, which is right on a
+// developer's machine and wrong on this server: the theme's name is checked
+// before anything is downloaded or looked up (`themeToDownload`), and the
+// theme package must lie inside the checkout (`refuseForeignTheme`).
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { gunzip as gunzipCallback } from 'node:zlib'
-import { computeFolders, defaultSettings, makeLayeredResolver, resolveEntry, resolveSiteModel } from '@nera-static/core'
-import { walkFiles } from '@nera-static/plugin-utils/files'
-import { splitFrontmatter } from '@nera-static/plugin-utils/frontmatter'
+import { defaultSettings, resolveSiteModel } from '@nera-static/core'
+import { isInsideReal } from '@nera-static/plugin-utils/files'
 import { themePackage } from '@nera-static/plugin-utils/packages'
-import { isInside } from '@nera-static/plugin-utils/urls'
 import { isPlainObject } from '@nera-static/plugin-utils/values'
 import semver from 'semver'
 import yaml from 'yaml'
-import { PAGE_YAML_OPTIONS } from '../pages.js'
 import { ToolError } from '../results.js'
 import { createRunner } from '../runner.js'
 import { failureText } from '../tools/cli.js'
@@ -45,8 +49,6 @@ const LOCKFILES = ['package-lock.json', 'npm-shrinkwrap.json']
 export const NPM_REGISTRY = 'https://registry.npmjs.org/'
 /** The package.json fields that name the site's theme package, in the order they are searched. */
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies']
-/** A Pug `include`/`include:filter`/`extends` line exactly as `@nera-static/validate` (src/pug-refs.js) reads it. */
-const PUG_REFERENCE = /^\s*(?:include(?::[^\s]+)?|extends)\s+(.+?)\s*$/
 
 /**
  * The environment of every child of a checkout: the PATH of this process (to
@@ -84,17 +86,20 @@ export async function removeLinks(dir) {
 }
 
 /**
- * Refuses a site whose `config/app.yaml` sends the validator outside the
- * checkout: a `folders.<key>` that resolves outside it, a local `theme:` path
- * that does, or a theme package name that is none. An app.yaml that does not
- * parse is left to the validator, which reports it (and then uses the default
- * folders, all inside).
+ * The theme package the checkout has to download: the one `theme:` in
+ * `config/app.yaml` names. None for a site without a theme and for a local
+ * theme (a spec starting with `.`), which the validator checks, also when it
+ * leaves the checkout. An app.yaml that does not parse is left to the
+ * validator too, which reports it. Any other spec must be a package name: it
+ * goes into a registry URL, a folder name below node_modules and Node's
+ * module lookup, so a name with `..` or an absolute path is refused here,
+ * before any of them sees it.
  *
  * @param {string} dir the checkout
- * @returns {Promise<string|null>} the theme's npm package when `theme:` names one, else null
- * @throws {ToolError}
+ * @returns {Promise<string|null>} the theme's npm package, or null
+ * @throws {ToolError} for a spec that is neither local nor a package name
  */
-export async function refuseEscapes(dir) {
+export async function themeToDownload(dir) {
     let appConfig
     try {
         const text = await fs.readFile(path.join(dir, defaultSettings.folders.config, 'app.yaml'), 'utf8')
@@ -103,24 +108,34 @@ export async function refuseEscapes(dir) {
         return null
     }
     if (!isPlainObject(appConfig)) return null
-    for (const [key, folder] of Object.entries(computeFolders(appConfig, { cwd: dir }))) {
-        if (typeof folder !== 'string' || !isInside(dir, path.resolve(dir, folder))) {
-            throw new ToolError(`folders.${key} in config/app.yaml ("${folder}") points outside the repository. The ` +
-                'hosted validate reads only files inside the repository; give the folder ' +
-                `relative to it, e.g. ./${key}.`)
-        }
-    }
     const theme = appConfig.theme
     if (theme === undefined || theme === null || theme === '') return null
     const spec = String(theme)
-    if (spec.startsWith('.')) {
-        if (isInside(dir, path.resolve(dir, spec))) return null
-    } else if (THEME_PACKAGE.test(spec)) {
-        // THEME_PACKAGE has refused an unscoped `a/b`, which themePackage would keep
-        return themePackage(spec)
-    }
+    if (spec.startsWith('.')) return null
+    // THEME_PACKAGE refuses an unscoped `a/b`, which themePackage would keep
+    if (THEME_PACKAGE.test(spec)) return themePackage(spec)
     throw new ToolError(`theme in config/app.yaml ("${spec}") is neither a theme package (e.g. blog or ` +
-        '@nera-static/theme-blog) nor a folder inside the repository (e.g. ./themes/mine).')
+        '@nera-static/theme-blog) nor a folder of the repository (e.g. ./themes/mine).')
+}
+
+/**
+ * Refuses a theme package that Node finds outside the checkout, e.g. in a
+ * node_modules folder above it: the site depends on no such package, so
+ * nothing was downloaded, and the lookup walked up into the server's own
+ * folders. The validator would read it as a trusted second root.
+ *
+ * Asked of core for every checkout, not only after a download, so the guard
+ * holds for whatever spec core reads (`NERA_THEME` in the server's
+ * environment comes before `theme:`).
+ *
+ * @param {string} dir the checkout, after the theme's download if there was one
+ * @throws {ToolError}
+ */
+export function refuseForeignTheme(dir) {
+    const { theme } = resolveSiteModel({ cwd: dir, root: dir })
+    if (theme?.package && !isInsideReal(dir, theme.root)) {
+        throw new ToolError('The theme in config/app.yaml resolves to a folder outside the repository. The hosted validate reads only the themes the site installs itself; add the theme to the dependencies in package.json.')
+    }
 }
 
 /** Reads a JSON file of the checkout; a file that does not parse is a tool error. */
@@ -189,85 +204,6 @@ function pickVersion(packument, request) {
     if (range) return semver.maxSatisfying(versions, range)
     const tagged = packument?.['dist-tags']?.[request.spec]
     return typeof tagged === 'string' && versions.includes(tagged) ? tagged : null
-}
-
-/** The tool error for a view path that leaves the checkout; it never says whether the target exists. */
-function viewEscape(where, value) {
-    return new ToolError(`${where} ("${value}") points outside the repository. The hosted validate reads only files ` +
-        'inside the repository; give the path relative to the views folder (a layout) or to the ' +
-        'including file (an include).')
-}
-
-/**
- * Follows the include/extends graph of `file` the way the validator does
- * (`collectIncludeFindings`) and refuses the first target that resolves
- * outside `dir`, before the validator would test whether it exists or read it.
- */
-async function refuseIncludeEscapes(file, roots, dir, visited) {
-    if (visited.has(file)) return
-    visited.add(file)
-    let source
-    try {
-        source = await fs.readFile(file, 'utf8')
-    } catch {
-        return
-    }
-    const resolve = makeLayeredResolver(roots)
-    const lines = source.split(/\r?\n/)
-    for (const [index, line] of lines.entries()) {
-        const match = line.match(PUG_REFERENCE)
-        if (!match) continue
-        const target = match[1]
-        // Pug appends .pug to an extensionless target before resolving it.
-        const resolved = resolve(path.extname(target) ? target : `${target}.pug`, file, { basedir: roots[0] })
-        if (!isInside(dir, resolved)) {
-            throw viewEscape(`The include/extends target on line ${index + 1} of ${path.relative(dir, file)}`, target)
-        }
-        if (path.extname(resolved) === '.pug' && fssync.existsSync(resolved)) {
-            await refuseIncludeEscapes(resolved, roots, dir, visited)
-        }
-    }
-}
-
-/**
- * Refuses, before the validator runs, every path it would look up outside the
- * checkout: a view root (the theme) found outside it, e.g. in a node_modules
- * folder above it; a page's `layout:` that leaves it below any view root; and
- * a Pug include/extends, in any template the validator reaches from a layout,
- * that leaves it. Without this the validator's verdict on such a path tells
- * whether a file of the server exists, and the include lines of a server
- * template appear in its messages. The lasting fix is a root jail in
- * `validateSite` (the `[nera-validate]` issue 01a2050a-60cb-7274-84dc-ce7f845ffca8);
- * until then this mirrors the validator's own lookups through core's resolver.
- *
- * @param {string} dir the checkout, after the install
- * @throws {ToolError}
- */
-export async function refuseViewEscapes(dir) {
-    const model = resolveSiteModel({ cwd: dir })
-    if (!model.roots.every((root) => isInside(dir, root))) {
-        throw new ToolError('The theme in config/app.yaml resolves to a folder outside the repository. The hosted validate reads only the themes the site installs itself; add the theme to the dependencies in package.json.')
-    }
-    const visited = new Set()
-    // The validator's walk and split: dot folders such as pages/.drafts/ are
-    // skipped, and a fence without its closing line makes the rest YAML.
-    for (const page of walkFiles(path.resolve(dir, model.folders.pages), { ext: '.md' })) {
-        const fence = splitFrontmatter(await fs.readFile(page, 'utf8'))
-        if (!fence) continue
-        let meta
-        try {
-            meta = yaml.parse(fence.yamlText, PAGE_YAML_OPTIONS)
-        } catch {
-            continue // the validator reports it and skips the page
-        }
-        if (!isPlainObject(meta) || !meta.layout) continue
-        const layout = String(meta.layout)
-        if (!model.roots.every((root) => isInside(dir, path.join(root, layout)))) {
-            throw viewEscape(`The layout of ${path.relative(dir, page)}`, layout)
-        }
-        const entry = resolveEntry(layout, model.roots)
-        if (fssync.existsSync(entry)) await refuseIncludeEscapes(entry, model.roots, dir, visited)
-    }
 }
 
 /**
@@ -398,12 +334,13 @@ export function createCheckouts({
                 await fs.mkdir(siteDir)
                 await unpack(tarball, dir, siteDir, `The repository ${site}`, signal)
                 await removeLinks(siteDir)
-                const theme = await refuseEscapes(siteDir)
+                const theme = await themeToDownload(siteDir)
                 if (theme) {
                     await addTheme(dir, siteDir, theme, signal)
                     await removeLinks(siteDir)
                 }
-                await refuseViewEscapes(siteDir)
+                // also without a `theme:` in app.yaml: core reads NERA_THEME first
+                refuseForeignTheme(siteDir)
                 return await use(siteDir)
             } finally {
                 if (dir) await fs.rm(dir, { recursive: true, force: true })

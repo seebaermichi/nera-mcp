@@ -17,6 +17,8 @@ import { expectError, SITE_PACKAGE, textOf } from './helpers.js'
 const SITE = 'octo/site'
 const SECRET = 'SERVER-SECRET-4711'
 const THEME = '@nera-static/theme-blog'
+/** The validator's rule for a path that leaves its `root`, here the checkout. */
+const OUTSIDE_ROOT = 'path-outside-root'
 
 /** A Nera site with one valid page and one whose layout is missing. */
 const SITE_FILES = {
@@ -150,6 +152,22 @@ async function expectNoCheckout() {
 }
 
 const requestedUrls = () => registry.requests.map((request) => request.url)
+
+/**
+ * Validates SITE and returns its `path-outside-root` records, after checking
+ * what holds for every escape: the result is a normal one with `ok: false`,
+ * and it shows nothing of the server, neither the content of a file outside
+ * the checkout nor where the checkout is.
+ */
+async function outsideRecords() {
+    const result = await session.call('validate', { site: SITE })
+    expect(result.isError).toBeFalsy()
+    expect(result.structuredContent.ok).toBe(false)
+    const shown = JSON.stringify(result)
+    expect(shown).not.toContain(SECRET)
+    expect(shown).not.toContain(checkoutsDir)
+    return result.structuredContent.results.filter((record) => record.rule === OUTSIDE_ROOT)
+}
 
 describe('validate', () => {
     it('returns the records of a local validate of the same site unchanged, with counts', async () => {
@@ -348,37 +366,56 @@ describe('validate', () => {
         await expectNoCheckout()
     })
 
-    it('refuses folders and themes in config/app.yaml that point outside the repository', async () => {
-        for (const config of [
-            'folders:\n  pages: ../../outside\n',
-            `folders:\n  views: ${outside}\n`,
-            'theme: ../outside/theme\n',
-            `theme: ${outside}/theme\n`,
-            'theme: "@acme/../../../outside"\n',
+    it('reports folders and a local theme in config/app.yaml that point outside the repository', async () => {
+        // three levels up from the checkout's site folder is the test's folder, where outside/ is
+        for (const [config, line, existing, missing] of [
+            ['folders:\n  pages: <path>\n', 2, '../../../outside', '../../../nothing'],
+            ['folders:\n  views: <path>\n', 2, outside, path.join(tmp, 'nothing')],
+            ['name: My site\ntheme: <path>\n', 2, '../../../outside/theme', '../../../outside/nothing'],
         ]) {
-            await useTarball({ ...SITE_FILES, 'config/app.yaml': config })
-            expectError(await session.call('validate', { site: SITE }), /points outside the repository|is neither a theme package .* nor a folder inside the repository/)
+            const messages = []
+            for (const target of [existing, missing]) {
+                await useTarball({ ...SITE_FILES, 'config/app.yaml': config.replace('<path>', target) })
+                const records = await outsideRecords()
+                expect(records).toHaveLength(1)
+                expect(records[0]).toMatchObject({ file: 'config/app.yaml', line, severity: 'error' })
+                expect(records[0].message).toContain(target)
+                messages.push(records[0].message.replace(target, '<path>'))
+            }
+            // the same text for an existing and a missing target: no existence oracle
+            expect(messages[0]).toBe(messages[1])
         }
         expect(registry.requests).toEqual([])
         await expectNoCheckout()
     })
 
-    it('refuses a layout that leaves the repository, whether its target exists or not', async () => {
-        const results = []
-        // five levels up from theme/views is the test's folder, where outside/ is
-        for (const layout of ['../../../../../outside/theme/views/pages/default.pug', '../../../../../outside/nothing.pug', `../../../../../../../..${outside}/secret.yaml`]) {
-            await useTarball({ ...SITE_FILES, 'pages/leak.md': `---\nlayout: ${layout}\n---\n` })
-            const result = await session.call('validate', { site: SITE })
-            expectError(result, /The layout of pages\/leak\.md \(".*"\) points outside the repository/)
-            results.push(textOf(result).replace(layout, '<layout>'))
+    it('refuses a theme that is neither a package name nor a local folder, before anything looks it up', async () => {
+        for (const theme of ['"@acme/../../../outside"', `${outside}/theme`, '"@acme/theme/../../../../outside"', 'acme/theme']) {
+            await useTarball({ ...SITE_FILES, 'config/app.yaml': `theme: ${theme}\n` })
+            expectError(await session.call('validate', { site: SITE }), /is neither a theme package .* nor a folder of the repository/)
         }
-        // the same text for an existing and a missing target: no existence oracle
-        expect(results[0]).toBe(results[1])
-        expect(results.join()).not.toContain(SECRET)
+        expect(registry.requests).toEqual([])
         await expectNoCheckout()
     })
 
-    it('reads a layout as the validator does: a fence left open, merge keys and dot folders', async () => {
+    it('reports a layout that leaves the repository, whether its target exists or not', async () => {
+        const messages = []
+        // five levels up from theme/views is the test's folder, where outside/ is
+        for (const layout of ['../../../../../outside/theme/views/pages/default.pug', '../../../../../outside/nothing.pug', `../../../../../../../..${outside}/secret.yaml`]) {
+            await useTarball({ ...SITE_FILES, 'pages/leak.md': `---\nlayout: ${layout}\n---\n` })
+            const records = await outsideRecords()
+            expect(records).toHaveLength(1)
+            expect(records[0]).toMatchObject({ file: 'pages/leak.md', line: 2, severity: 'error' })
+            expect(records[0].message).toContain(layout)
+            messages.push(records[0].message.replace(layout, '<layout>'))
+        }
+        // the same text for an existing and a missing target: no existence oracle
+        expect(messages[0]).toBe(messages[1])
+        expect(messages[0]).toBe(messages[2])
+        await expectNoCheckout()
+    })
+
+    it('reports a layout wherever the validator reads one: a fence left open, merge keys, but no dot folder', async () => {
         const escape = '../../../../../outside/nothing.pug'
         for (const page of [
             // no closing `---`: the rest of the file is the frontmatter
@@ -387,7 +424,10 @@ describe('validate', () => {
             `---\nbase: &base\n  layout: ${escape}\n<<: *base\n---\n`,
         ]) {
             await useTarball({ ...SITE_FILES, 'pages/leak.md': page })
-            expectError(await session.call('validate', { site: SITE }), /The layout of pages\/leak\.md \(".*"\) points outside the repository/)
+            const records = await outsideRecords()
+            expect(records).toHaveLength(1)
+            expect(records[0].file).toBe('pages/leak.md')
+            expect(records[0].message).toContain(escape)
         }
 
         // a dot folder the validator skips, as the build does
@@ -395,6 +435,7 @@ describe('validate', () => {
         const drafts = await session.call('validate', { site: SITE })
         expect(drafts.isError).toBeFalsy()
         expect(JSON.stringify(drafts)).not.toContain('.drafts')
+        expect(drafts.structuredContent.results).not.toContainEqual(expect.objectContaining({ rule: OUTSIDE_ROOT }))
         await expectNoCheckout()
     })
 
@@ -408,43 +449,47 @@ describe('validate', () => {
         })
         const inside = await session.call('validate', { site: SITE })
         expect(inside.isError).toBeFalsy()
-        expect(inside.structuredContent.results).not.toContainEqual(expect.objectContaining({ rule: 'layout-unresolved' }))
+        expect(inside.structuredContent).toMatchObject({ ok: true, results: [] })
 
         // three levels up from theme/views is the checkout's parent, beside the site folder
         await useTarball({ ...SITE_FILES, 'pages/leak.md': '---\nlayout: ../../../site..foo/default.pug\n---\n' })
-        expectError(await session.call('validate', { site: SITE }), /The layout of pages\/leak\.md \(".*"\) points outside the repository/)
+        expect(await outsideRecords()).toEqual([expect.objectContaining({ file: 'pages/leak.md', line: 2 })])
         await expectNoCheckout()
     })
 
-    it('refuses a Pug include or extends that leaves the repository, in the site\'s views and in the theme package', async () => {
+    it('reports a Pug include or extends that leaves the repository, in the site\'s views and in the theme package', async () => {
         writeFiles(outside, { 'server.pug': `include ${SECRET}\n` })
-        for (const [files, pattern] of [
-            // six levels up from theme/views/pages is the test's folder
-            [{ 'theme/views/pages/default.pug': 'include ../../../../../../outside/server.pug\n' }, /line 1 of theme\/views\/pages\/default\.pug \("(?:\.\.\/){6}outside\/server\.pug"\) points outside/],
-            [{ 'theme/views/pages/default.pug': 'extends ../layout\n', 'theme/views/layout.pug': 'p x\n  include:markdown-it /../../../../outside/server\n' }, /line 2 of theme\/views\/layout\.pug .* points outside/],
-        ]) {
-            await useTarball({ ...SITE_FILES, ...files })
-            const result = await session.call('validate', { site: SITE })
-            expectError(result, pattern)
-            expect(JSON.stringify(result)).not.toContain(SECRET)
+        // six levels up from theme/views/pages is the test's folder
+        const messages = []
+        for (const target of ['../../../../../../outside/server.pug', '../../../../../../outside/nothing.pug']) {
+            await useTarball({ ...SITE_FILES, 'theme/views/pages/default.pug': `include ${target}\n` })
+            const records = await outsideRecords()
+            expect(records).toEqual([expect.objectContaining({ file: 'theme/views/pages/default.pug', line: 1, severity: 'error' })])
+            expect(records[0].message).toContain(target)
+            messages.push(records[0].message.replace(target, '<target>'))
         }
+        // the same text for an existing and a missing target: no existence oracle
+        expect(messages[0]).toBe(messages[1])
+
+        // reached through an extends, with a filter and a leading slash
+        await useTarball({ ...SITE_FILES, 'theme/views/pages/default.pug': 'extends ../layout\n', 'theme/views/layout.pug': 'p x\n  include:markdown-it /../../../../outside/server\n' })
+        expect(await outsideRecords()).toEqual([expect.objectContaining({ file: 'theme/views/layout.pug', line: 2 })])
 
         // an absolute target starts at the site's views, as in Pug: no escape
         await useTarball({ ...SITE_FILES, 'theme/views/pages/default.pug': `include ${outside}/server.pug\n` })
         const absolute = await session.call('validate', { site: SITE })
+        expect(absolute.isError).toBeFalsy()
         expect(absolute.structuredContent.results).toContainEqual(expect.objectContaining({ rule: 'include-unresolved', file: 'theme/views/pages/default.pug' }))
+        expect(absolute.structuredContent.results).not.toContainEqual(expect.objectContaining({ rule: OUTSIDE_ROOT }))
         expect(JSON.stringify(absolute)).not.toContain(SECRET)
 
         // the downloaded theme package, whose template reaches out
         // (nine levels up from node_modules/@nera-static/theme-blog/views/pages)
         await registry.publish(THEME, '1.0.0', { ...THEME_FILES, 'views/pages/default.pug': 'include ../../../../../../../../../outside/server.pug\n' })
         await useTarball(themedSite())
-        const themed = await session.call('validate', { site: SITE })
-        expectError(
-            themed,
-            /line 1 of node_modules\/@nera-static\/theme-blog\/views\/pages\/default\.pug .* points outside/,
-        )
-        expect(JSON.stringify(themed)).not.toContain(SECRET)
+        expect(await outsideRecords()).toEqual([
+            expect.objectContaining({ file: 'node_modules/@nera-static/theme-blog/views/pages/default.pug', line: 1 }),
+        ])
         await expectNoCheckout()
     })
 
@@ -455,6 +500,18 @@ describe('validate', () => {
         })
         await useTarball({ ...SITE_FILES, 'config/app.yaml': 'name: My site\ntheme: "@acme/theme"\n' })
         expectError(await session.call('validate', { site: SITE }), /The theme in config\/app\.yaml resolves to a folder outside the repository/)
+        expect(registry.requests).toEqual([])
+        await expectNoCheckout()
+    })
+
+    it('refuses a theme above the checkout that only the server\'s NERA_THEME names', async () => {
+        writeFiles(path.join(tmp, 'node_modules/@acme/theme'), {
+            'package.json': JSON.stringify({ name: '@acme/theme' }),
+            'views/pages/default.pug': 'p= meta.title\n',
+        })
+        // core reads NERA_THEME before `theme:`, so the site's app.yaml names no theme at all
+        vi.stubEnv('NERA_THEME', '@acme/theme')
+        expectError(await session.call('validate', { site: SITE }), /resolves to a folder outside the repository/)
         expect(registry.requests).toEqual([])
         await expectNoCheckout()
     })

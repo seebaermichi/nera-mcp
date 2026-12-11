@@ -4,9 +4,11 @@
 // `validateSite` of `@nera-static/validate` itself, because `validate({ cwd })`
 // of `@nera-static/nera` takes no `root`, and names the checkout as the
 // validator's `root`: the validator then reads no file outside the checkout,
-// whatever its default is. The records come back as the validator returns
-// them, like the local tool's. There is no hosted `build`: it would run the
-// site's local plugins, which is user code, on the server.
+// whatever its default is, and reports a path that leads out as a
+// `path-outside-root` record; the checkout resolves no path itself. The
+// records come back as the validator returns them, like the local tool's.
+// There is no hosted `build`: it would run the site's local plugins, which is
+// user code, on the server.
 import { hasErrors, validateSite } from '@nera-static/validate'
 import { ok } from '../../results.js'
 import { countBySeverity } from '../../tools/cli.js'
@@ -32,7 +34,8 @@ export function registerHostedValidateTool(server, { repos, userId, checkouts, v
         description: 'Checks a Nera site in a GitHub repository the way the build will read it, on the draft ' +
             `branch ${DRAFT_BRANCH} when it exists (your unpublished changes), else on main: config/app.yaml and ` +
             'page frontmatter parse, every page has a `layout` that exists, every Pug include resolves, the theme ' +
-            'is found. Returns one record per finding (`file`, `line`, `severity` error|warning, `rule`, ' +
+            'is found, and none of these paths leaves the repository (rule `path-outside-root`). Returns one ' +
+            'record per finding (`file`, `line`, `severity` error|warning, `rule`, ' +
             '`message` with the fix). Call it after write_page, write_file or delete_page; fix every error, then ' +
             'call publish. It takes a few seconds: the repository is downloaded for the check, plus the theme ' +
             'package when config/app.yaml names one (nothing is installed or run).',

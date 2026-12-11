@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
--   Hosted mode: `validate` calls `validateSite` of `@nera-static/validate` itself, and names the checkout as the validator's `root`, so the validator opens no file outside the checkout. The tool's result is unchanged: the checkout still refuses a configuration, a `layout` or an `include` that leaves the repository before the validator runs.
+-   Hosted mode: `validate` calls `validateSite` of `@nera-static/validate` itself, and names the checkout as the validator's `root`, so the validator opens no file outside the checkout. The checkout's own pre-check of these paths is gone.
+-   Hosted mode: a `folders.<key>`, a local `theme:`, a page's `layout:` or a Pug `include`/`extends` that leaves the repository is now a finding of a normal `validate` result (`ok: false`, one record with the rule `path-outside-root`, an error at the file and line where the path is set) instead of a tool error (`isError`). The record's shape and the tool's input are unchanged, and the message reads the same whether the target exists or not. Still tool errors: a `theme:` that is neither a package name nor a local folder, and a theme package found outside the repository (in a `node_modules` above the checkout).
 -   `@nera-static/validate` is a direct dependency at `^1.13.0` (before, it came with `@nera-static/nera`), and the floors of `@nera-static/core` and `@nera-static/plugin-utils` are `^4.22.0` and `^1.14.0`, which validate 1.13.0 needs.
 -   The local `validate`, and the check `build` runs, report the new rule `path-outside-root` (error) for a site that reaches outside its own folder: a `layout`, an `include`/`extends`, a local theme, a configured folder or a symbolic link that leads out is no longer read. That is validate 1.13.0's default (`root` is the site folder); a theme package Node finds above the site, such as a linked or hoisted one, keeps working.
 
