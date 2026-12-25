@@ -18,7 +18,8 @@ permissions:
     contents: read
 
 # Each job gets only what it needs: `publish` the OIDC token for npm, `release`
-# the `contents: write` that creates the GitHub Release.
+# the `contents: write` that creates the GitHub Release, `deploy` the secret that
+# starts the hosted server's upgrade.
 
 jobs:
     publish:
@@ -102,3 +103,31 @@ jobs:
               env:
                   GH_TOKEN: ${{ github.token }}
               run: gh release create "$GITHUB_REF_NAME" "nera-mcp-${GITHUB_REF_NAME#v}.mcpb" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+
+    # The hosted server on mcp.nera-pro.app, upgraded to the version now on npm
+    # (a failed desktop extension never holds it back).
+    deploy:
+        needs: publish
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+
+        permissions:
+            contents: read
+
+        concurrency: hosted-deploy # one at a time; a running deploy is not cancelled
+
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: '24'
+
+            - name: Deploy the released version and wait until it runs
+              env:
+                  FORGE_DEPLOY_URL: ${{ secrets.FORGE_DEPLOY_URL }}
+              run: node scripts/deploy-hosted.js
