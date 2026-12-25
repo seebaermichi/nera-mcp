@@ -9,21 +9,19 @@
 // theme runs: nothing is installed, and the validator reads files, it imports
 // none.
 //
-// The checkout resolves no path of the site. A `folders.<key>`, a local
-// `theme:`, a page's `layout:` or a Pug include/extends that leaves the
-// checkout is the validator's to report (`path-outside-root`, since the caller
-// names the checkout as its `root`). Two guards stay here, because the
-// validator trusts a theme package wherever Node finds it, which is right on a
-// developer's machine and wrong on this server: the theme's name is checked
-// before anything is downloaded or looked up (`themeToDownload`), and the
-// theme package must lie inside the checkout (`refuseForeignTheme`).
+// The checkout resolves no path of the site and refuses none. A
+// `folders.<key>`, a `theme:` (a local folder or a package), a page's
+// `layout:` or a Pug include/extends that leaves the checkout is the
+// validator's to report (`path-outside-root`, since the caller names the
+// checkout as its `root` and passes `trustPackageTheme: false`). The checkout
+// only decides what it downloads: nothing for a theme that is no package name
+// (`themeToDownload`). Its tool errors are about the downloads and unpacking them.
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { gunzip as gunzipCallback } from 'node:zlib'
-import { defaultSettings, resolveSiteModel } from '@nera-static/core'
-import { isInsideReal } from '@nera-static/plugin-utils/files'
+import { defaultSettings } from '@nera-static/core'
 import { themePackage } from '@nera-static/plugin-utils/packages'
 import { isPlainObject } from '@nera-static/plugin-utils/values'
 import semver from 'semver'
@@ -87,17 +85,15 @@ export async function removeLinks(dir) {
 
 /**
  * The theme package the checkout has to download: the one `theme:` in
- * `config/app.yaml` names. None for a site without a theme and for a local
- * theme (a spec starting with `.`), which the validator checks, also when it
- * leaves the checkout. An app.yaml that does not parse is left to the
- * validator too, which reports it. Any other spec must be a package name: it
- * goes into a registry URL, a folder name below node_modules and Node's
- * module lookup, so a name with `..` or an absolute path is refused here,
- * before any of them sees it.
+ * `config/app.yaml` names. None for a site without a theme, for a local theme
+ * (a spec starting with `.`) and for an app.yaml that does not parse. None
+ * either for a spec that is no package name, such as one with `..` or an
+ * absolute path: the name goes into a registry URL and a folder name below
+ * node_modules, so neither may see it. What is wrong with any of them is the
+ * validator's to report.
  *
  * @param {string} dir the checkout
  * @returns {Promise<string|null>} the theme's npm package, or null
- * @throws {ToolError} for a spec that is neither local nor a package name
  */
 export async function themeToDownload(dir) {
     let appConfig
@@ -111,31 +107,8 @@ export async function themeToDownload(dir) {
     const theme = appConfig.theme
     if (theme === undefined || theme === null || theme === '') return null
     const spec = String(theme)
-    if (spec.startsWith('.')) return null
-    // THEME_PACKAGE refuses an unscoped `a/b`, which themePackage would keep
-    if (THEME_PACKAGE.test(spec)) return themePackage(spec)
-    throw new ToolError(`theme in config/app.yaml ("${spec}") is neither a theme package (e.g. blog or ` +
-        '@nera-static/theme-blog) nor a folder of the repository (e.g. ./themes/mine).')
-}
-
-/**
- * Refuses a theme package that Node finds outside the checkout, e.g. in a
- * node_modules folder above it: the site depends on no such package, so
- * nothing was downloaded, and the lookup walked up into the server's own
- * folders. The validator would read it as a trusted second root.
- *
- * Asked of core for every checkout, not only after a download, so the guard
- * holds for whatever spec core reads (`NERA_THEME` in the server's
- * environment comes before `theme:`).
- *
- * @param {string} dir the checkout, after the theme's download if there was one
- * @throws {ToolError}
- */
-export function refuseForeignTheme(dir) {
-    const { theme } = resolveSiteModel({ cwd: dir, root: dir })
-    if (theme?.package && !isInsideReal(dir, theme.root)) {
-        throw new ToolError('The theme in config/app.yaml resolves to a folder outside the repository. The hosted validate reads only the themes the site installs itself; add the theme to the dependencies in package.json.')
-    }
+    // THEME_PACKAGE matches neither a local `./…` nor an unscoped `a/b`, which themePackage would keep
+    return THEME_PACKAGE.test(spec) ? themePackage(spec) : null
 }
 
 /** Reads a JSON file of the checkout; a file that does not parse is a tool error. */
@@ -153,8 +126,8 @@ async function readJson(dir, name) {
  * Which version of the theme package `name` the site installs: the one its
  * lockfile pins (`packages["node_modules/<name>"]`, which must come from
  * `NPM_REGISTRY`), else the range or tag its package.json names. A site that
- * depends on no such package gets none: the validator then reports the theme
- * as not installed, as the build would fail on it.
+ * depends on no such package gets none: the validator then reports that no
+ * such theme lies inside the site, as the build would fail on it.
  *
  * @param {string} dir the checkout
  * @param {string} name the theme's npm package
@@ -339,8 +312,6 @@ export function createCheckouts({
                     await addTheme(dir, siteDir, theme, signal)
                     await removeLinks(siteDir)
                 }
-                // also without a `theme:` in app.yaml: core reads NERA_THEME first
-                refuseForeignTheme(siteDir)
                 return await use(siteDir)
             } finally {
                 if (dir) await fs.rm(dir, { recursive: true, force: true })

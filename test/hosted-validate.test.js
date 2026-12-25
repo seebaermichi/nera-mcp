@@ -169,6 +169,24 @@ async function outsideRecords() {
     return result.structuredContent.results.filter((record) => record.rule === OUTSIDE_ROOT)
 }
 
+/** The one `path-outside-root` record of the theme `spec`: it quotes the spec as written, at the `theme:` line, or at none for NERA_THEME. */
+function themeRecord(spec, line = null) {
+    return expect.objectContaining({
+        file: 'config/app.yaml',
+        line,
+        severity: 'error',
+        message: expect.stringContaining(`theme: "${spec}" names no theme package`),
+    })
+}
+
+/** Installs a working theme package `name` in a node_modules folder above every checkout, as if it were the server's own. */
+function installAboveCheckout(name) {
+    writeFiles(path.join(tmp, 'node_modules', name), {
+        'package.json': JSON.stringify({ name }),
+        'views/pages/default.pug': 'p= meta.title\n',
+    })
+}
+
 describe('validate', () => {
     it('returns the records of a local validate of the same site unchanged, with counts', async () => {
         const top = await useTarball(SITE_FILES)
@@ -190,7 +208,7 @@ describe('validate', () => {
         await expectNoCheckout()
     })
 
-    it('calls the validator with the checkout\'s site folder as both cwd and root', async () => {
+    it('calls the validator with the checkout\'s site folder as both cwd and root, trusting no theme package outside it', async () => {
         const received = []
         const server = new McpServer({ name: 'nera-mcp-test-server', version: '0.0.0' })
         registerHostedValidateTool(server, {
@@ -216,7 +234,7 @@ describe('validate', () => {
 
         expect(received).toHaveLength(1)
         const [{ cwd, root, ...others }] = received
-        expect(others).toEqual({})
+        expect(others).toEqual({ trustPackageTheme: false })
         expect(root).toBe(cwd)
         // <checkoutsDir>/nera-mcp-checkout-<random>/site
         expect(path.basename(cwd)).toBe('site')
@@ -276,11 +294,10 @@ describe('validate', () => {
         expect(requestedUrls().at(-1)).toBe(next)
     })
 
-    it('downloads nothing for a theme the site does not depend on, and the validator says it is missing', async () => {
+    it('downloads nothing for a theme the site does not depend on, and the validator reports it', async () => {
         await registry.publish(THEME, '1.0.0')
         await useTarball(themedSite({ name: 'my-site' }))
-        const result = await session.call('validate', { site: SITE })
-        expect(result.structuredContent.results).toContainEqual(expect.objectContaining({ rule: 'theme-unresolved' }))
+        expect(await outsideRecords()).toEqual([themeRecord('blog', 2)])
         expect(registry.requests).toEqual([])
         await expectNoCheckout()
     })
@@ -389,10 +406,15 @@ describe('validate', () => {
         await expectNoCheckout()
     })
 
-    it('refuses a theme that is neither a package name nor a local folder, before anything looks it up', async () => {
-        for (const theme of ['"@acme/../../../outside"', `${outside}/theme`, '"@acme/theme/../../../../outside"', 'acme/theme']) {
-            await useTarball({ ...SITE_FILES, 'config/app.yaml': `theme: ${theme}\n` })
-            expectError(await session.call('validate', { site: SITE }), /is neither a theme package .* nor a folder of the repository/)
+    it('reports a theme that is neither a package name nor a local folder, and requests nothing for it', async () => {
+        for (const theme of ['@acme/../../../outside', `${outside}/theme`, '@acme/theme/../../../../outside', 'acme/theme']) {
+            // a dependency of that name, so only the name check keeps it from the registry
+            await useTarball({
+                ...SITE_FILES,
+                'config/app.yaml': `name: My site\ntheme: "${theme}"\n`,
+                'package.json': JSON.stringify({ name: 'my-site', dependencies: { [theme]: '^1.0.0' } }),
+            })
+            expect(await outsideRecords()).toEqual([themeRecord(theme, 2)])
         }
         expect(registry.requests).toEqual([])
         await expectNoCheckout()
@@ -493,25 +515,22 @@ describe('validate', () => {
         await expectNoCheckout()
     })
 
-    it('refuses a theme found in a node_modules folder above the checkout', async () => {
-        writeFiles(path.join(tmp, 'node_modules/@acme/theme'), {
-            'package.json': JSON.stringify({ name: '@acme/theme' }),
-            'views/pages/default.pug': 'p= meta.title\n',
-        })
+    it('reports a theme found in a node_modules folder above the checkout', async () => {
+        installAboveCheckout('@acme/theme')
         await useTarball({ ...SITE_FILES, 'config/app.yaml': 'name: My site\ntheme: "@acme/theme"\n' })
-        expectError(await session.call('validate', { site: SITE }), /The theme in config\/app\.yaml resolves to a folder outside the repository/)
+        expect(await outsideRecords()).toEqual([themeRecord('@acme/theme', 2)])
+        // the rest of the report comes with it
+        const { results } = (await session.call('validate', { site: SITE })).structuredContent
+        expect(results).toContainEqual(expect.objectContaining({ rule: 'layout-unresolved', file: 'pages/broken.md' }))
         expect(registry.requests).toEqual([])
         await expectNoCheckout()
     })
 
-    it('refuses a theme above the checkout that only the server\'s NERA_THEME names', async () => {
-        writeFiles(path.join(tmp, 'node_modules/@acme/theme'), {
-            'package.json': JSON.stringify({ name: '@acme/theme' }),
-            'views/pages/default.pug': 'p= meta.title\n',
-        })
+    it('reports a theme above the checkout that only the server\'s NERA_THEME names, without a line', async () => {
+        installAboveCheckout('@acme/theme')
         // core reads NERA_THEME before `theme:`, so the site's app.yaml names no theme at all
         vi.stubEnv('NERA_THEME', '@acme/theme')
-        expectError(await session.call('validate', { site: SITE }), /resolves to a folder outside the repository/)
+        expect(await outsideRecords()).toEqual([themeRecord('@acme/theme')])
         expect(registry.requests).toEqual([])
         await expectNoCheckout()
     })

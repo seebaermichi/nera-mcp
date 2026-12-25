@@ -5,7 +5,10 @@
 // of `@nera-static/nera` takes no `root`, and names the checkout as the
 // validator's `root`: the validator then reads no file outside the checkout,
 // whatever its default is, and reports a path that leads out as a
-// `path-outside-root` record; the checkout resolves no path itself. The
+// `path-outside-root` record; the checkout resolves no path itself.
+// `trustPackageTheme: false` holds a theme package to the same: by default the
+// validator trusts one wherever Node finds it, which is right on a developer's
+// machine, but a node_modules above the checkout is this server's. The
 // records come back as the validator returns them, like the local tool's.
 // There is no hosted `build`: it would run the site's local plugins, which is
 // user code, on the server.
@@ -24,7 +27,7 @@ import { createSiteAccess, hostedSiteInput, hostedTool } from './read.js'
  * @param {string} ctx.userId the signed-in user, whose checkouts run one at a time
  * @param {ReturnType<typeof import('../checkout.js').createCheckouts>} ctx.checkouts
  * @param {typeof validateSite} [ctx.validate] the validator (`@nera-static/validate`'s `validateSite`), called with
- *     `{ cwd, root }`, both the checkout's site folder
+ *     `{ cwd, root, trustPackageTheme: false }`, `cwd` and `root` both the checkout's site folder
  */
 export function registerHostedValidateTool(server, { repos, userId, checkouts, validate = validateSite }) {
     const { openSite } = createSiteAccess(repos)
@@ -45,7 +48,7 @@ export function registerHostedValidateTool(server, { repos, userId, checkouts, v
         const results = await checkouts.withCheckout(
             userId,
             { client: target.client, site: target.site, ref: target.ref, signal },
-            (dir) => validate({ cwd: dir, root: dir }),
+            (dir) => validate({ cwd: dir, root: dir, trustPackageTheme: false }),
         )
         const counts = countBySeverity(results)
         const text = results.length
