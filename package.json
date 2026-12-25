@@ -65,7 +65,7 @@
     },
     "devDependencies": {
         "@anthropic-ai/mcpb": "^2.1.2",
-        "@nera-static/stan": "^1.1.0",
+        "@nera-static/stan": "^1.7.0",
         "@nera-static/test-utils": "^1.1.0",
         "fflate": "^0.8.4",
         "husky": "^9.1.7",
