@@ -241,6 +241,8 @@ nera-mcp --http --port 8080 --host 127.0.0.1 --trust-proxy loopback
 -   A missing variable, a key of the wrong size or a taken port stop the server with exit code 1 and a message on stderr. `SIGTERM` lets running requests finish (up to 10 seconds), closes the database and exits 0.
 -   Logs go to stderr and never contain a token, the key or the client secret. Our own access and refresh tokens are stored only as SHA-256 hashes (access tokens live 1 hour, refresh tokens 30 days and rotate on every use). An authorization code or refresh token sent a second time is refused and revokes every token of that sign-in, so the client has to connect again; the log gets one line naming the client id and the sign-in's grant id, never a token. A client revoking its refresh token at `/revoke` signs out that sign-in entirely (its access tokens stop working too); revoking an access token removes only that token. GitHub's tokens are stored AES-256-GCM-encrypted.
 
+To upgrade, install an exact version (`npm install --save-exact @nera-static/mcp@<version>`) instead of a range, restart the server, and check that the new process answers: `curl -sI http://127.0.0.1:8080/up` names the running version in `X-Nera-Mcp-Version` (since 1.14.0), not the one on disk. To go back, install the earlier version the same way.
+
 ### Rate limits
 
 -   `/mcp`: 120 requests a minute per signed-in user, shared by all of that user's tokens. Past it the server answers `429` with a `Retry-After` header and a JSON-RPC error; other users are unaffected. A request without a valid token gets its `401` first and counts against no one.
