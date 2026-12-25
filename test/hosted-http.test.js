@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import pkg from '../package.json' with { type: 'json' }
 import { createHostedApp, GITHUB_CALLBACK_PATH, HEALTH_PATH, ICON_ROUTES, MCP_PATH, OPENAI_CHALLENGE_PATH } from '../src/hosted/app.js'
 import { CONSENT_COOKIE, CONSENT_PATH } from '../src/hosted/consent.js'
 import { createGitHubClient } from '../src/hosted/github.js'
@@ -618,19 +619,21 @@ describe('rate limit on /mcp', () => {
 })
 
 describe(HEALTH_PATH, () => {
-    it('answers 200 ok without authentication while the store can be read', async () => {
+    it('answers 200 ok and names the running version, without authentication, while the store can be read', async () => {
         const response = await fetch(url(HEALTH_PATH))
         expect(response.status).toBe(200)
         expect(response.headers.get('cache-control')).toBe('no-store')
+        expect(response.headers.get('x-nera-mcp-version')).toBe(pkg.version)
         expect(await response.text()).toBe('ok')
     })
 
-    it('answers 503 and logs the cause when the store fails', async () => {
+    it('answers 503, still names the version and logs the cause when the store fails', async () => {
         store.ping = () => {
             throw new Error('database is locked')
         }
         const response = await fetch(url(HEALTH_PATH))
         expect(response.status).toBe(503)
+        expect(response.headers.get('x-nera-mcp-version')).toBe(pkg.version)
         expect(await response.text()).toBe('unavailable')
         expect(logs).toEqual([`GET ${HEALTH_PATH} failed: database is locked`])
     })

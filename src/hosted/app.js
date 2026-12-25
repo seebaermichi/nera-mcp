@@ -8,7 +8,8 @@
 //   GET  /oauth/github/callback                 GitHub's redirect back to us
 //   /mcp                                        Streamable HTTP, bearer-guarded,
 //                                               rate-limited per signed-in user
-//   GET  /up                                    health check for uptime monitoring
+//   GET  /up                                    health check for uptime monitoring,
+//                                               names the running version
 //   GET  /favicon.ico /favicon.svg /icon.png    the Nera mark, for the browser and
 //                                               the clients that show the connector
 //   GET  /.well-known/openai-apps-challenge     OpenAI's domain check, only when a
@@ -25,6 +26,7 @@ import { rateLimit } from 'express-rate-limit'
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js'
 import { getOAuthProtectedResourceMetadataUrl, mcpAuthRouter } from '@modelcontextprotocol/sdk/server/auth/router.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
+import { SERVER_INFO } from '../server-info.js'
 import { isChallengeToken } from './config.js'
 import { CONSENT_PATH } from './consent.js'
 import { createHostedServer } from './mcp.js'
@@ -38,6 +40,9 @@ export const GITHUB_CALLBACK_PATH = '/oauth/github/callback'
 
 /** The health route for uptime monitoring: 200 `ok`, or 503 when the store fails. */
 export const HEALTH_PATH = '/up'
+
+/** The response header on `HEALTH_PATH` that names the running version, on 200 and on 503. */
+const VERSION_HEADER = 'X-Nera-Mcp-Version'
 
 /**
  * The Nera mark, served without authentication: each route's file (relative
@@ -152,10 +157,12 @@ export function createHostedApp({
     app.disable('x-powered-by')
     app.set('trust proxy', trustProxy)
 
-    // No authentication and no content: an uptime check only learns whether
-    // the server answers and its database can be read.
+    // No authentication and no content: a caller only learns whether the
+    // server answers, whether its database can be read, and the version this
+    // process was started with (not the one installed on disk), so a deploy
+    // can tell whether the new version took over.
     app.get(HEALTH_PATH, (req, res) => {
-        res.set('Cache-Control', 'no-store').type('text/plain')
+        res.set({ 'Cache-Control': 'no-store', [VERSION_HEADER]: SERVER_INFO.version }).type('text/plain')
         try {
             store.ping()
         } catch (error) {
