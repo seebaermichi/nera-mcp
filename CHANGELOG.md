@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0] - 2026-12-25
+
+### Changed
+
+-   The floors of `@nera-static/core` and `@nera-static/validate` are `^4.24.0` and `^1.16.0` (before, `^4.22.0` and `^1.13.0`).
+-   `validate`, hosted and local, reports four new rules of the validator. `folder-type` (error) names a `folders.<key>` in `config/app.yaml` that is no string (`views:` left empty, a number, a list) at its line; before, the tool failed with Node's raw `TypeError` for `views` and `pages` and reported nothing for the other keys. `cms-yaml-unreadable`, `cms-yaml-ignored` and `cms-yaml-layout-missing` (warnings) report what Nera Pro ignores in the optional `config/cms.yaml` (https://nera.js.org/docs/cms-yaml.html). A site without either problem gets the same findings as before.
+-   The local `build` refuses a `folders.<key>` that is no string with a message that names the key, where it used to end in a `TypeError` or pass over the value, when it runs the server's own `@nera-static/nera`; a site that has its own installed gets this with its next `npm update`. The output check (`check: true`) has no new rules.
+-   The other tools that look up a site's folders (`get_site`, the page tools, the local `add_plugin`) use the default folder in place of such a value, where they used to fail or take the value as it stands.
+
 ## [1.12.0] - 2026-12-11
 
 ### Changed
