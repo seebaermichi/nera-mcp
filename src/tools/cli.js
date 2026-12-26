@@ -157,9 +157,10 @@ export function registerCliTools(server, ctx) {
         const firstSteps = created.firstSteps ?? null
         return ok(
             { site, log: tail(lines.join('\n')), firstSteps },
+            // The steps are in the text too: some clients hand the model only the text.
             firstSteps
-                ? `Created the Nera site "${site}". Its starter suggests first steps (in firstSteps); follow them, ` +
-                    `starting with get_site with site "${site}".`
+                ? `Created the Nera site "${site}". Its starter suggests first steps (below, and in firstSteps); ` +
+                    `follow them, starting with get_site with site "${site}".\n\n${firstSteps}`
                 : `Created the Nera site "${site}". Call get_site with site "${site}" to see its pages, then ` +
                     'edit them with write_page.',
         )

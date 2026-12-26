@@ -267,10 +267,12 @@ export function registerHostedCreateTool(server, {
                 `Created the Nera site "${site}" (${created.htmlUrl}) and started its first deploy: in a minute or ` +
                     `two it is public at ${online.url}, for anyone, with its sample pages as they are. ` +
                     (firstSteps
-                        ? 'Its starter suggests first steps (in firstSteps); follow them with these tools, ' +
+                        ? 'Its starter suggests first steps (below, and in firstSteps); follow them with these tools, ' +
                             `starting with get_site with site "${site}". `
                         : `Call get_site with site "${site}" to see its pages, then edit them with write_page. `) +
-                    'Call preview to see whether the deploy succeeded.',
+                    'Call preview to see whether the deploy succeeded.' +
+                    // In the text too: some clients hand the model only the text.
+                    (firstSteps ? `\n\n${firstSteps}` : ''),
             )
         } finally {
             creating.delete(userId)

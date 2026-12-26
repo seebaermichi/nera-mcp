@@ -6,7 +6,9 @@ import { expectError, SITE_PACKAGE, textOf } from './helpers.js'
 
 const NAME = 'my-bakery'
 const SITE = `octo/${NAME}`
-const FIRST_STEPS = '1. Replace the imprint.\n2. Run `npm run dev`.'
+const FIRST_STEPS = '## First steps\n\n1. Replace the imprint.\n2. Run `npm run dev`.'
+/** How the text of every successful `create_site` for `SITE` starts. */
+const CREATED_TEXT = 'Created the Nera site "octo/my-bakery" (https://github.com/octo/my-bakery) and started its first deploy: in a minute or two it is public at https://octo.github.io/my-bakery/, for anyone, with its sample pages as they are.'
 const LOGO = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff, 0xfe])
 const APP_YAML = '# The site\nname: My bakery\nlang: en\n'
 
@@ -100,7 +102,10 @@ describe('create_site', () => {
             log: expect.stringContaining(`✨ Creating ${NAME}...`),
         })
         expect(result.structuredContent.log).toMatch(/Creating the public repository my-bakery on GitHub/)
-        expect(textOf(result)).toContain('Created the Nera site "octo/my-bakery" (https://github.com/octo/my-bakery) and started its first deploy: in a minute or two it is public at https://octo.github.io/my-bakery/, for anyone, with its sample pages as they are. Its starter suggests first steps')
+        // the steps end the text, verbatim: a client may hand the model the text alone
+        expect(textOf(result)).toBe(`${CREATED_TEXT} Its starter suggests first steps (below, and in firstSteps); ` +
+            'follow them with these tools, starting with get_site with site "octo/my-bakery". ' +
+            `Call preview to see whether the deploy succeeded.\n\n${FIRST_STEPS}`)
     })
 
     it('hands siteFiles the official package, the title and language, a stripped environment and the call\'s signal', async () => {
@@ -142,7 +147,8 @@ describe('create_site', () => {
         siteFiles = async () => ({ files: siteSet().files, firstSteps: null })
         const created = await session.call('create_site', { name: NAME })
         expect(created.structuredContent.firstSteps).toBeNull()
-        expect(textOf(created)).toMatch(/Call get_site with site "octo\/my-bakery"/)
+        expect(textOf(created)).toBe(`${CREATED_TEXT} Call get_site with site "octo/my-bakery" to see its pages, ` +
+            'then edit them with write_page. Call preview to see whether the deploy succeeded.')
         const listed = await session.call('list_sites')
         expect(listed.structuredContent.sites.map((site) => site.site)).toEqual([SITE])
         const preview = await session.call('preview', { site: SITE })

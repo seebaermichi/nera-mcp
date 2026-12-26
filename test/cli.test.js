@@ -109,7 +109,7 @@ describe('create_site', () => {
         expect(created[0]).not.toHaveProperty('stdio')
         expect(result.structuredContent).toMatchObject({ site: 'my-bakery', firstSteps: null })
         expect(result.structuredContent.log).toMatch(/Creating a new Nera site/)
-        expect(textOf(result)).toMatch(/get_site/)
+        expect(textOf(result)).toBe('Created the Nera site "my-bakery". Call get_site with site "my-bakery" to see its pages, then edit them with write_page.')
     })
 
     it('hands a theme to createSite, whose own install turns its `latest` placeholder into a range', async () => {
@@ -158,7 +158,8 @@ describe('create_site', () => {
         expect(await fs.readFile(path.join(dir, 'pages/index.md'), 'utf8')).toMatch(/# Mine/)
         expect((await readJson(path.join(dir, 'package.json'))).dependencies['@nera-static/plugin-tags']).toBe('^3.0.0')
         expect(result.structuredContent.firstSteps).toBe('## First steps\n\n1. Edit pages/index.md.')
-        expect(textOf(result)).toMatch(/first steps \(in firstSteps\)/)
+        // the steps end the text, verbatim: a client may hand the model the text alone
+        expect(textOf(result)).toBe('Created the Nera site "a". Its starter suggests first steps (below, and in firstSteps); follow them, starting with get_site with site "a".\n\n## First steps\n\n1. Edit pages/index.md.')
         expect(calls).toEqual([])
     })
 
