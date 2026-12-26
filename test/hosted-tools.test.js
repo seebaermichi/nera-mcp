@@ -202,8 +202,11 @@ describe('resources and prompts', () => {
         expect(blog.messages[0].content.text).not.toMatch(/variant/)
     })
 
-    it('words the catalog tools for the hosted create_site: official starters, no theme, no add_plugin', async () => {
-        const objects = [{ package: { name: '@nera-static/theme-blog', version: '2.0.0', description: 'Plain' } }]
+    it('words the catalog tools for the hosted create_site: official starters, no theme, and add_plugin for a signed-in user only', async () => {
+        const objects = [
+            { package: { name: '@nera-static/theme-blog', version: '2.0.0', description: 'Plain' } },
+            { package: { name: '@nera-static/plugin-tags', version: '3.5.0', description: 'Tag pages' } },
+        ]
         const fetch = async () => ({ ok: true, status: 200, json: async () => ({ objects }) })
         const client = await connectBare({ fetch })
         const { tools } = await client.listTools()
@@ -211,18 +214,33 @@ describe('resources and prompts', () => {
         expect(description('list_starters')).toMatch(/official starters only[\s\S]*`variants`[\s\S]*`variant`/)
         expect(description('list_themes')).toMatch(/a new site gets its look from its starter/)
         expect(description('list_themes')).not.toMatch(/`theme`/)
-        expect(description('list_plugins')).not.toMatch(/add_plugin/)
+        expect(description('list_plugins')).toMatch(/are added to a signed-in user's site by their `name`\.$/)
         const themes = await client.callTool({ name: 'list_themes', arguments: {} })
         expect(themes.structuredContent.themes.map((item) => item.name)).toEqual(['blog'])
         expect(textOf(themes)).toMatch(/Found 1 themes: blog\. create_site takes no theme here/)
         expect(textOf(themes)).not.toMatch(/`theme`/)
         const plugins = await client.callTool({ name: 'list_plugins', arguments: {} })
-        expect(textOf(plugins)).not.toMatch(/add_plugin/)
+        expect(textOf(plugins)).toContain('Found 1 plugins: tags. For a signed-in user, add_plugin takes the `name` ' +
+            'of an official plugin as `plugin`;')
         await client.close()
         // the signed-in server's registry is unreachable, so the bundled official starters answer
         const starters = await session.call('list_starters')
         expect(textOf(starters))
             .toMatch(/official starter \(`official: true`\) as `starter` to create_site[\s\S]*`variant`/)
+    })
+})
+
+describe('instructions', () => {
+    it('names every site tool (the listings aside) and says where add_plugin comes in the order', async () => {
+        const instructions = session.client.getInstructions()
+        const { tools } = await session.client.listTools()
+        for (const { name } of tools.filter((tool) => !tool.name.startsWith('list_'))) {
+            expect(instructions).toContain(name)
+        }
+        const order = ['Call get_site before editing', 'list_plugins and add it with add_plugin',
+            'once a layout includes them', 'After changes call validate'].map((text) => instructions.indexOf(text))
+        expect(order).not.toContain(-1)
+        expect(order).toEqual([...order].sort((a, b) => a - b))
     })
 })
 

@@ -152,7 +152,7 @@ export function registerHostedWriteTools(server, { repos }) {
         commitMessage(message)
         const file = repoPath(input, 'file path')
         refuseSecrets(file, file)
-        refuseSegments(file, file, NO_WRITE_SEGMENTS, 'npm manages; add plugins to package.json instead')
+        refuseSegments(file, file, NO_WRITE_SEGMENTS, 'npm manages; add plugins with add_plugin')
         const target = await openSite(site)
         const { folders, tree } = await siteModel(target)
         const distFolder = repoFolder(folders.dist, 'dist')

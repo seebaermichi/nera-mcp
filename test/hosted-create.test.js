@@ -114,7 +114,12 @@ describe('create_site', () => {
             name: 'Holm & Sons',
             lang: 'de',
             lockfile: true,
-            env: process.env.PATH === undefined ? { NO_COLOR: '1' } : { NO_COLOR: '1', PATH: process.env.PATH },
+            env: {
+                NO_COLOR: '1',
+                npm_config_logs_max: '0',
+                npm_config_logs_dir: '/nonexistent/nera-mcp/logs',
+                ...(process.env.PATH === undefined ? {} : { PATH: process.env.PATH }),
+            },
             signal: expect.any(AbortSignal),
             log: expect.any(Function),
         })

@@ -148,7 +148,7 @@ describe('list_themes', () => {
 })
 
 describe('the local wording', () => {
-    it('keeps create_site\'s `theme` and add_plugin, which the hosted wording drops', async () => {
+    it('keeps create_site\'s `theme`, which the hosted wording drops, and names add_plugin without a sign-in', async () => {
         const { tools } = await mcp.client.listTools()
         const description = (name) => tools.find((t) => t.name === name).description
         expect(description('list_starters')).toMatch(/Without a network connection it lists the official starters only\.$/)

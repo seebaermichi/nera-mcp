@@ -170,7 +170,7 @@ describe('write_file', () => {
             ['pages/about.md', /is a page\. Use write_page/],
             ['public/index.html', /in the output folder \(public\/\)/],
             ['public', /in the output folder/],
-            ['node_modules/x/index.js', /inside node_modules\//],
+            ['node_modules/x/index.js', /inside node_modules\/, which npm manages; add plugins with add_plugin\.$/],
             ['.npmrc', /can hold secrets/],
             ['config/.env.local', /can hold secrets/],
             ['.git/config', /inside \.git\//],

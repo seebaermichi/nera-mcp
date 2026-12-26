@@ -267,6 +267,13 @@ describe('registryEnv', () => {
         expect(env).not.toHaveProperty('HOME')
         expect(env).not.toHaveProperty('HTTPS_PROXY')
     })
+
+    it('lets npm write no debug log, which would keep the site\'s name and dependencies, and delete none', () => {
+        expect(registryEnv({ PATH: '/bin' })).toMatchObject({
+            npm_config_logs_max: '0',
+            npm_config_logs_dir: '/nonexistent/nera-mcp/logs',
+        })
+    })
 })
 
 describe('add_plugin commits nothing when the site changed while npm ran', () => {

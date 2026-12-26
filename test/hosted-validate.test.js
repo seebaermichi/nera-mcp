@@ -354,7 +354,7 @@ describe('validate', () => {
         expect(calls.map((call) => call.command)).toEqual(['tar', 'tar'])
         for (const call of calls) {
             expect(call.env).toEqual(checkoutEnv())
-            expect(Object.keys(call.env).sort()).toEqual(['NO_COLOR', 'PATH'])
+            expect(Object.keys(call.env).sort()).toEqual(['NO_COLOR', 'PATH', 'npm_config_logs_dir', 'npm_config_logs_max'])
             expect(call.cwd.startsWith(checkoutsDir)).toBe(true)
         }
         await expectNoCheckout()

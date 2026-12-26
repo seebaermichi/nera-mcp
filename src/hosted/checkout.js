@@ -54,14 +54,23 @@ const NOWHERE = '/nonexistent/nera-mcp'
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies']
 
 /**
- * The environment of every child of a checkout: the PATH of this process (to
- * find `tar`), nothing else — no token, no `NERA_MCP_*` setting reaches tar.
+ * The environment of the hosted server's children: of this process only the
+ * PATH (to find `tar` and `npm`) — no token, no `NERA_MCP_*` setting reaches
+ * them. An npm among them (`create_site`, `add_plugin`) writes no debug log:
+ * it would keep a site's name and dependencies in the home folder of the
+ * server's user, which npm finds without `HOME`. With `logs-max` 0 npm also
+ * empties its log folder, so that points nowhere: the logs other npm commands
+ * of the same user wrote stay.
  *
  * @param {Record<string, string|undefined>} [env]
  * @returns {Record<string, string>}
  */
 export function checkoutEnv(env = process.env) {
-    const stripped = { NO_COLOR: '1' }
+    const stripped = {
+        NO_COLOR: '1',
+        npm_config_logs_max: '0',
+        npm_config_logs_dir: `${NOWHERE}/logs`,
+    }
     if (env.PATH !== undefined) stripped.PATH = env.PATH
     return stripped
 }

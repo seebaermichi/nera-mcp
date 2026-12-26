@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.15.0] - 2026-12-26
+
+### Added
+
+-   Hosted mode: `add_plugin` adds an official Nera plugin to a site in a GitHub repository, as one commit on the draft branch `nera-draft`: the dependency in `package.json` with the updated `package-lock.json`, the plugin's default config when the site has none, and its templates when it ships any and the site has none. Nothing is installed on the server and no package code runs; npm reaches `registry.npmjs.org` only. The commit goes onto exactly the commit the files were made from, so a site that changed meanwhile gets an error and no commit. Needs `npm` and `tar` on the server's PATH.
+
+### Changed
+
+-   Hosted mode: the server's instructions, `list_plugins` and `write_file`'s refusal of `node_modules/` name `add_plugin`, where they said that the server installs no plugin or to edit `package.json` by hand.
+-   The floor of `@nera-static/nera` is `^1.36.0` (before, `^1.35.1`), whose `pluginFiles` the hosted `add_plugin` calls.
+
+### Fixed
+
+-   Hosted mode: the npm that `create_site` runs writes no debug log any more. It kept the new site's name and dependencies in the home folder of the server's user (`~/.npm/_logs`) after the call.
+
 ## [1.14.0] - 2026-12-25
 
 ### Added

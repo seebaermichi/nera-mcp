@@ -54,8 +54,9 @@ const DESCRIPTIONS = {
 
 /**
  * The hosted server's wording of the same three tools: its create_site takes
- * official starters only and no `theme`, and it has no tool that installs a
- * package into a site.
+ * official starters only and no `theme`. The catalog tools are also offered
+ * without a signed-in user, who alone has `add_plugin`, so `list_plugins` ties
+ * it to the sign-in.
  */
 const HOSTED = {
     starters: {
@@ -67,8 +68,8 @@ const HOSTED = {
         next: 'create_site takes no theme here: a new site gets its look from a starter (list_starters).',
     },
     plugins: {
-        description: 'Lists the Nera plugins on npm: features such as navigation, tags, a sitemap, a feed, image resizing, code highlighting or a contact form. This server installs no plugin into a site: a site gets its plugins from its starter.',
-        next: 'This server has no tool that installs a plugin; get_site lists the plugins a site already has.',
+        description: 'Lists the Nera plugins on npm: features such as navigation, tags, a sitemap, a feed, image resizing, code highlighting or a contact form. A starter already brings some. Official plugins (`official: true`) are added to a signed-in user\'s site by their `name`.',
+        next: 'For a signed-in user, add_plugin takes the `name` of an official plugin as `plugin`; get_site lists the plugins a site already has.',
     },
 }
 
@@ -78,7 +79,7 @@ const HOSTED = {
  * @param {import('@modelcontextprotocol/sdk/server/mcp.js').McpServer} server
  * @param {{ fetch: typeof fetch }} ctx
  * @param {object} [options]
- * @param {boolean} [options.hosted] word the tools for the hosted server (its create_site, no add_plugin); the local wording by default
+ * @param {boolean} [options.hosted] word the tools for the hosted server (its create_site, add_plugin for a signed-in user only); the local wording by default
  */
 export function registerCatalogTools(server, ctx, { hosted = false } = {}) {
     for (const kindName of Object.keys(KINDS)) {
