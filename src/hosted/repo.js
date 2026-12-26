@@ -7,9 +7,10 @@
 // address for `publish` and `preview`. It is GitHub plumbing, not Nera logic;
 // the page rules live in src/pages.js. For `create_site` it commits a whole
 // file set as one commit (`commitFiles`), renames a branch, and lends its
-// requests to the CLI's GitHub functions (`api`). Every call goes through the
-// injected `fetch`, so tests never touch the network, and no message it
-// builds can carry the token.
+// requests to the CLI's GitHub functions (`api`); `commitChanges` commits
+// several changed files on top of a commit read earlier. Every call goes
+// through the injected `fetch`, so tests never touch the network, and no
+// message it builds can carry the token.
 import { isUtf8 } from 'node:buffer'
 import { byString } from '@nera-static/plugin-utils/sort'
 import { ToolError } from '../results.js'
@@ -122,6 +123,27 @@ export function commitMessage(message) {
         throw new ToolError('The commit message is empty. Say in one line what the change does, e.g. "Add the about page".')
     }
     return message
+}
+
+/**
+ * Checks a file set to commit: not empty, every path as `repoPath` wants it,
+ * none twice.
+ *
+ * @param {Array<{path: string, content: string|Buffer}>} files
+ * @returns {Map<string, Buffer>} path → bytes, in the given order
+ * @throws {ToolError}
+ */
+function fileSet(files) {
+    if (!Array.isArray(files) || files.length === 0) {
+        throw new ToolError('There are no files to commit.')
+    }
+    const contents = new Map()
+    for (const { path, content } of files) {
+        const file = repoPath(path)
+        if (contents.has(file)) throw new ToolError(`The path "${file}" is in the files to commit twice.`)
+        contents.set(file, Buffer.from(content))
+    }
+    return contents
 }
 
 /**
@@ -238,41 +260,41 @@ export function createRepoClient({ token, fetch = globalThis.fetch, apiUrl = 'ht
     }
 
     /**
-     * The mode a file written at `path` on `head` gets: an executable file
-     * stays executable (`100755`), anything else — a new file, a regular one —
-     * is a regular file (`100644`). A tree too large for one listing
-     * (`truncated`, far beyond any site) yields `100644` for files it misses.
+     * The modes files written on the commit `base` get, as a function of the
+     * path: an executable file stays executable (`100755`), anything else — a
+     * new file, a regular one — is a regular file (`100644`). A tree too large
+     * for one listing (`truncated`, far beyond any site) yields `100644` for
+     * files it misses.
      */
-    async function fileMode(repo, head, path) {
-        const { body } = await request('GET', `${repoUrl(repo)}/git/trees/${head}?recursive=1`)
-        const existing = body.tree.find((candidate) => candidate.path === path && candidate.type === 'blob')
-        return existing?.mode === EXECUTABLE_MODE ? EXECUTABLE_MODE : FILE_MODE
+    async function fileModes(repo, base) {
+        const { body } = await request('GET', `${repoUrl(repo)}/git/trees/${base}?recursive=1`)
+        const executables = new Set(body.tree
+            .filter(({ type, mode }) => type === 'blob' && mode === EXECUTABLE_MODE)
+            .map(({ path }) => path))
+        return (path) => (executables.has(path) ? EXECUTABLE_MODE : FILE_MODE)
     }
 
-    /** A commit on `head` that changes the one file `file` to `blob` (null: deleted). */
-    async function commitOn(repo, head, file, blob, message) {
-        const entry = blob === null
-            ? { path: file, mode: FILE_MODE, type: 'blob', sha: null }
-            : { path: file, mode: await fileMode(repo, head, file), type: 'blob', sha: blob }
-        const { body: parent } = await request('GET', `${repoUrl(repo)}/git/commits/${head}`)
+    /** A commit with the parent `base` that applies the tree `entries` to its files; no branch is moved. */
+    async function commitOn(repo, base, entries, message) {
+        const { body: parent } = await request('GET', `${repoUrl(repo)}/git/commits/${base}`)
         const { body: tree } = await request('POST', `${repoUrl(repo)}/git/trees`, {
-            body: { base_tree: parent.tree.sha, tree: [entry] },
+            body: { base_tree: parent.tree.sha, tree: entries },
         })
         const { body: commit } = await request('POST', `${repoUrl(repo)}/git/commits`, {
-            body: { message, tree: tree.sha, parents: [head] },
+            body: { message, tree: tree.sha, parents: [base] },
         })
         return commit.sha
     }
 
     /**
-     * The tree entry of one file of `commitFiles`. Text goes inline (`content`,
-     * which GitHub reads as UTF-8), so a site's many small files cost no
-     * request each; anything that is not exactly UTF-8 text — a picture, a
-     * font, a file with a NUL byte — and an empty file become a blob first,
-     * so their bytes arrive unchanged.
+     * The tree entry of one file of a set (`commitFiles`, `commitChanges`).
+     * Text goes inline (`content`, which GitHub reads as UTF-8), so a site's
+     * many small files cost no request each; anything that is not exactly
+     * UTF-8 text — a picture, a font, a file with a NUL byte — and an empty
+     * file become a blob first, so their bytes arrive unchanged.
      */
-    async function treeEntry(repo, path, bytes) {
-        const entry = { path, mode: FILE_MODE, type: 'blob' }
+    async function treeEntry(repo, path, bytes, mode = FILE_MODE) {
+        const entry = { path, mode, type: 'blob' }
         if (bytes.length > 0 && isUtf8(bytes) && !bytes.includes(0)) {
             return { ...entry, content: bytes.toString('utf8') }
         }
@@ -442,7 +464,8 @@ export function createRepoClient({ token, fetch = globalThis.fetch, apiUrl = 'ht
                 if (!head) {
                     throw new GitHubError(`The branch ${DRAFT_BRANCH} of ${repo} does not exist.`, { status: 404 })
                 }
-                const sha = await commitOn(repo, head, file, blob, message)
+                const mode = blob === null ? FILE_MODE : (await fileModes(repo, head))(file)
+                const sha = await commitOn(repo, head, [{ path: file, mode, type: 'blob', sha: blob }], message)
                 if (await moveBranch(repo, DRAFT_BRANCH, sha)) return { sha }
             }
             throw new GitHubError(`The branch ${DRAFT_BRANCH} of ${repo} changed twice while committing ${file}. Try the change again.`, { code: 'conflict', status: 422 })
@@ -510,15 +533,7 @@ export function createRepoClient({ token, fetch = globalThis.fetch, apiUrl = 'ht
         async commitFiles(repo, branch, files, message) {
             repoName(repo)
             commitMessage(message)
-            if (!Array.isArray(files) || files.length === 0) {
-                throw new ToolError('There are no files to commit.')
-            }
-            const contents = new Map()
-            for (const { path, content } of files) {
-                const file = repoPath(path)
-                if (contents.has(file)) throw new ToolError(`The path "${file}" is in the files to commit twice.`)
-                contents.set(file, Buffer.from(content))
-            }
+            const contents = fileSet(files)
             const head = await branchHead(repo, branch)
             if (!head) {
                 throw new GitHubError(`The branch ${branch} of ${repo} does not exist.`, { status: 404 })
@@ -534,6 +549,40 @@ export function createRepoClient({ token, fetch = globalThis.fetch, apiUrl = 'ht
                 throw new GitHubError(`The branch ${branch} of ${repo} changed while committing ${contents.size} files. Nothing was overwritten.`, { code: 'conflict', status: 422 })
             }
             return { sha: commit.sha }
+        },
+
+        /**
+         * Commits `files` to `branch` as one commit on top of `base`, the
+         * commit the caller read them from: each file is added or replaced
+         * (an executable stays executable), every other file of `base` stays.
+         * Only a branch that still points at `base` is moved, without force.
+         * When it moved in the meantime the call rejects and the branch stays
+         * as it is; there is no second try on the newer head, because the
+         * files were made from the older one.
+         *
+         * @param {string} repo `owner/name`
+         * @param {string} branch the branch to move
+         * @param {string} base the sha of the commit `files` were made from
+         * @param {Array<{path: string, content: string|Buffer}>} files each `path` checked with `repoPath`, no path twice; `content` a text or the file's bytes
+         * @param {string} message the commit message
+         * @returns {Promise<{sha: string}>} the new commit
+         * @throws {ToolError} for an empty set, a bad or doubled path or an empty message, before any request
+         * @throws {GitHubError} when the branch is not at `base`, or gone (`code` `conflict`)
+         */
+        async commitChanges(repo, branch, base, files, message) {
+            repoName(repo)
+            commitMessage(message)
+            const contents = fileSet(files)
+            const conflict = () => new GitHubError(`The branch ${branch} of ${repo} changed in the meantime. Nothing was committed to it.`, { code: 'conflict', status: 422 })
+            // Asked first: a branch set back to an older commit would take `base` again as a fast-forward.
+            if (await branchHead(repo, branch) !== base) throw conflict()
+            const modeOf = await fileModes(repo, base)
+            const entries = []
+            // One blob after the other: GitHub asks for no concurrent writes.
+            for (const [file, bytes] of contents) entries.push(await treeEntry(repo, file, bytes, modeOf(file)))
+            const sha = await commitOn(repo, base, entries, message)
+            if (!(await moveBranch(repo, branch, sha))) throw conflict()
+            return { sha }
         },
 
         /**

@@ -441,6 +441,109 @@ describe('commitFiles', () => {
     })
 })
 
+describe('commitChanges', () => {
+    /** Not UTF-8, so it cannot travel as text. */
+    const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff])
+    const CHANGES = [
+        { path: 'package.json', content: '{"dependencies":{"@nera-static/plugin-tags":"^4.0.0"}}\n' },
+        { path: 'config/tags.yaml', content: Buffer.from('label: Schlagwörter ✓\r\n') },
+        { path: 'assets/tag.png', content: PNG },
+    ]
+    const REF = `/repos/${SITE}/git/refs/heads/${DRAFT_BRANCH}`
+    const posts = (suffix) => github.requests.filter(({ method, path }) => method === 'POST' && path.endsWith(suffix))
+    const draftHead = () => github.repos.get(SITE).refs.get(DRAFT_BRANCH)
+    let base
+
+    beforeEach(async () => {
+        base = (await client.ensureDraft(SITE)).sha
+        github.requests.length = 0
+    })
+
+    it('adds and replaces the files in one commit on the base and keeps every other file', async () => {
+        const { sha } = await client.commitChanges(SITE, DRAFT_BRANCH, base, CHANGES, 'Add tags')
+        expect(draftHead()).toBe(sha)
+        expect(github.commit(SITE, DRAFT_BRANCH)).toMatchObject({ parents: [base], message: 'Add tags' })
+        expect(posts('/git/commits')).toHaveLength(1)
+        expect(Object.keys(github.files(SITE, DRAFT_BRANCH)).sort()).toEqual([...Object.keys(FILES), 'config/tags.yaml', 'assets/tag.png'].sort())
+        for (const { path, content } of CHANGES) {
+            expect(github.bytes(SITE, DRAFT_BRANCH, path).equals(Buffer.from(content)), path).toBe(true)
+        }
+        for (const path of ['config/app.yaml', 'pages/index.md']) {
+            expect(github.files(SITE, DRAFT_BRANCH)[path]).toBe(FILES[path])
+        }
+        expect(github.files(SITE, BASE_BRANCH)).toEqual(FILES)
+    })
+
+    it('keeps an executable file executable, sent as text or as a blob, and writes the others as regular files', async () => {
+        github.addRepo('octo/tools', {
+            'run.sh': { content: '#!/bin/sh\n', mode: '100755' },
+            'run.bin': { content: 'old', mode: '100755' },
+            'a.txt': 'a\n',
+        })
+        const { sha } = await client.ensureDraft('octo/tools')
+        const files = [
+            { path: 'run.sh', content: '#!/bin/sh\necho\n' },
+            { path: 'run.bin', content: PNG },
+            { path: 'a.txt', content: 'b\n' },
+            { path: 'new.txt', content: 'c\n' },
+        ]
+        await client.commitChanges('octo/tools', DRAFT_BRANCH, sha, files, 'Change')
+        expect(files.map(({ path }) => github.mode('octo/tools', DRAFT_BRANCH, path))).toEqual(['100755', '100755', '100644', '100644'])
+    })
+
+    it('rejects when the branch moves while committing, without forcing or a second try', async () => {
+        let theirs
+        // Right after the head was checked, so a head read again later would be theirs.
+        interceptFirst(1, 'GET', `/repos/${SITE}/git/trees/${base}?recursive=1`, () => {
+            theirs = github.pushFile(SITE, DRAFT_BRANCH, 'pages/theirs.md', 'theirs\n')
+            return undefined // the fake answers the PATCH with 422: not a fast-forward
+        })
+        const error = await rejection(client.commitChanges(SITE, DRAFT_BRANCH, base, CHANGES, 'Add tags'))
+        expect(error).toBeInstanceOf(GitHubError)
+        expect(error).toMatchObject({ code: 'conflict', status: 422 })
+        expect(error.message).toBe(`The branch nera-draft of ${SITE} changed in the meantime. ` +
+            'Nothing was committed to it.')
+        expect(draftHead()).toBe(theirs)
+        // Built on the base alone, although the branch has a newer head by now.
+        expect(posts('/git/commits').map(({ body }) => body.parents)).toEqual([[base]])
+        expect(posts('/git/trees').map(({ body }) => body.base_tree)).toEqual([github.commit(SITE, base).tree])
+        const moves = github.requests.filter(({ method, path }) => method === 'PATCH' && path === REF)
+        expect(moves.map(({ body }) => body.force)).toEqual([false])
+    })
+
+    it.each([
+        ['moved on', () => github.pushFile(SITE, DRAFT_BRANCH, 'pages/theirs.md', 'theirs\n')],
+        ['was set back to an older commit', () => {
+            const older = base
+            base = github.pushFile(SITE, DRAFT_BRANCH, 'pages/dropped.md', 'dropped\n')
+            github.repos.get(SITE).refs.set(DRAFT_BRANCH, older)
+        }],
+        ['is gone', () => github.repos.get(SITE).refs.delete(DRAFT_BRANCH)],
+    ])('rejects before writing anything when the branch %s since the base was read', async (_, change) => {
+        change()
+        const before = draftHead()
+        const error = await rejection(client.commitChanges(SITE, DRAFT_BRANCH, base, CHANGES, 'Add tags'))
+        expect(error).toBeInstanceOf(GitHubError)
+        expect(error).toMatchObject({ code: 'conflict' })
+        expect(draftHead()).toBe(before)
+        expect(github.requests.every(({ method }) => method === 'GET')).toBe(true)
+    })
+
+    it.each([
+        ['a later path with ..', SITE, [...CHANGES, { path: '../x.md', content: 'x' }], 'm', /"\." or "\.\." segments/],
+        ['an absolute path', SITE, [{ path: '/etc/passwd', content: 'x' }], 'm', /is absolute/],
+        ['a path twice', SITE, [...CHANGES, { path: 'package.json', content: '{}' }], 'm', /"package\.json" is in the files to commit twice/],
+        ['no files', SITE, [], 'm', /no files to commit/],
+        ['an empty message', SITE, CHANGES, ' ', /commit message is empty/],
+        ['a repository name that is none', 'octo/../x', CHANGES, 'm', /not a GitHub repository name/],
+    ])('refuses %s before any request', async (_, repo, files, message, expected) => {
+        const error = await rejection(client.commitChanges(repo, DRAFT_BRANCH, base, files, message))
+        expect(error).toBeInstanceOf(ToolError)
+        expect(error.message).toMatch(expected)
+        expect(github.requests).toHaveLength(0)
+    })
+})
+
 describe('renameBranch', () => {
     it('renames a branch, and the default branch stays the default', async () => {
         github.addRepo('octo/old', { 'README.md': '# Old\n' }, { defaultBranch: 'master' })
