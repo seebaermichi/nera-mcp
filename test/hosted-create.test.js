@@ -131,6 +131,13 @@ describe('create_site', () => {
         expect(siteFiles.mock.calls.map(([, options]) => options.starter)).toEqual(['@nera-static/starter-blank', undefined])
     })
 
+    it('takes a name of exactly 100 characters, the longest GitHub takes', async () => {
+        const name = 'a'.repeat(100)
+        const result = await session.call('create_site', { name })
+        expect(result.isError).toBeFalsy()
+        expect(result.structuredContent.site).toBe(`octo/${name}`)
+    })
+
     it('returns a site the other tools take', async () => {
         siteFiles = async () => ({ files: siteSet().files, firstSteps: null })
         const created = await session.call('create_site', { name: NAME })
@@ -189,8 +196,18 @@ describe('create_site refuses, before anything runs', () => {
     })
 
     it('a name that is no repository and package name', async () => {
-        for (const name of ['', '.', '..', '../up', 'a/b', 'my site', '-dash', 'bäckerei']) {
+        for (const name of ['', '.', '..', '../up', 'a/b', 'my site', '-dash', '.hidden', '_private', 'bäckerei']) {
             expectError(await session.call('create_site', { name }), /Invalid site name ".*"\. It names the GitHub repository and the site's package/)
+        }
+        expectNothingRan()
+    })
+
+    it('a name GitHub does not take, though the project name rule does', async () => {
+        for (const name of ['site.git', 'site.GIT', 'a'.repeat(101)]) {
+            const result = await session.call('create_site', { name })
+            expect(result.isError).toBe(true)
+            expect(textOf(result)).toContain(`Invalid site name "${name}". It names the GitHub repository`)
+            expect(textOf(result)).toContain('at most 100 characters and not ending in `.git`')
         }
         expectNothingRan()
     })
@@ -224,11 +241,6 @@ describe('create_site fails without a repository', () => {
         expectError(await session.call('create_site', { name: NAME }), /the file "assets\/odd\.bin" came without its content\. Nothing was created on GitHub/)
         siteFiles = async () => ({ files: siteSet().files.filter((file) => file.path !== 'config/app.yaml'), firstSteps: null })
         expectError(await session.call('create_site', { name: NAME }), /the site has no config\/app\.yaml\. Nothing was created on GitHub/)
-        expect(github.requests).toEqual([])
-    })
-
-    it('when the name is one GitHub refuses: no request is made', async () => {
-        expectError(await session.call('create_site', { name: 'site.git' }), /Invalid site name "site\.git"\. .* not ending in `\.git`/)
         expect(github.requests).toEqual([])
     })
 

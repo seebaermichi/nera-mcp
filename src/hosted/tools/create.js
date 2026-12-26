@@ -12,9 +12,11 @@
 import {
     BUNDLED_STARTERS,
     DEPLOY_WORKFLOW_PATH,
+    GITHUB_APP_INSTALL_PAGE,
     appConfigWithBasePath,
     createRepository,
     enablePages,
+    isValidRepoName,
     renderDeployWorkflow,
     siteFiles as neraSiteFiles,
     validateProjectName,
@@ -29,8 +31,6 @@ import { hostedTool, RECONNECT } from './read.js'
 
 /** The site's config file among `siteFiles`' paths, the one `base_path` goes into. */
 const APP_CONFIG = 'config/app.yaml'
-/** Where a user installs the GitHub App on their account, or changes what it may do there. */
-const APP_INSTALL_PAGE = 'https://github.com/apps/nera-static/installations/new'
 /** The message of the one commit that puts the site onto `main`. */
 const COMMIT_MESSAGE = 'Create the site with Nera'
 
@@ -59,13 +59,16 @@ function officialStarter(starter) {
 }
 
 /**
- * The checked `name`: the repository's and the package's name.
+ * The checked `name`: the repository's and the package's name. Each check
+ * refuses names the other takes: `validateProjectName` a leading `.`, `-` or
+ * `_`, `isValidRepoName` a trailing `.git` and more than 100 characters.
  *
  * @param {string} name
  * @returns {string}
  * @throws {ToolError}
  */
 function siteName(name) {
+    if (!isValidRepoName(name)) throw invalidName(name)
     try {
         return validateProjectName(name)
     } catch {
@@ -107,15 +110,14 @@ function fileSet(files) {
 /**
  * `createRepository`'s error as the tool's own: the CLI's messages name
  * `nera publish` flags, so its cases are told apart by `code` and worded
- * here. Any other error (the repository client's, with GitHub's reason) is
- * returned as it is.
+ * here (not `invalid_name`: `siteName` ran the same check before). Any other
+ * error (the repository client's, with GitHub's reason) is returned as it is.
  *
  * @param {Error & {code?: string}} error
  * @param {string} name
  * @returns {Error}
  */
 function creationError(error, name) {
-    if (error?.code === 'invalid_name') return invalidName(name)
     if (error?.code === 'name_taken') {
         return new ToolError(`You already have a GitHub repository named "${name}", so nothing was created. Call ` +
             'create_site again with another name; if that repository is a Nera site, list_sites shows it.')
@@ -123,7 +125,7 @@ function creationError(error, name) {
     if (error?.code === 'not_permitted') {
         return new ToolError(`GitHub did not let the Nera Static GitHub App create the repository "${name}", so ` +
             'nothing was created. Ask the user to install the app on their GitHub account, or to check what it ' +
-            `may do there, at ${APP_INSTALL_PAGE} — then call create_site again.`)
+            `may do there, at ${GITHUB_APP_INSTALL_PAGE} — then call create_site again.`)
     }
     return error
 }
