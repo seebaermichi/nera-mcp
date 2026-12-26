@@ -4,7 +4,7 @@ import { hasErrors, validate } from '@nera-static/nera'
 import { pluginPackage } from '@nera-static/plugin-utils/packages'
 import { z } from 'zod'
 import { resolveInRoot } from '../paths.js'
-import { ok, tool, ToolError } from '../results.js'
+import { ok, okWithData, tool, ToolError } from '../results.js'
 import { childEnv } from '../runner.js'
 import { relativeTo, resolveSite, siteFolders, siteInput } from './sites.js'
 
@@ -192,7 +192,8 @@ export function registerCliTools(server, ctx) {
         const text = check
             ? `Built "${resolved.site}"; the output check found ${errors} error(s) and ${warnings} warning(s).`
             : `Built "${resolved.site}" into its output folder. Call preview to look at it.`
-        return ok({ site: resolved.site, ok: parsed.ok, results }, text)
+        const structured = { site: resolved.site, ok: parsed.ok, results }
+        return results.length ? okWithData(structured, text) : ok(structured, text)
     }))
 
     server.registerTool('validate', {
@@ -207,7 +208,8 @@ export function registerCliTools(server, ctx) {
         const text = results.length
             ? `"${resolved.site}" has ${errors} error(s) and ${warnings} warning(s); each message says how to fix it.`
             : `"${resolved.site}" is valid. Call build or preview next.`
-        return ok({ site: resolved.site, ok: !hasErrors(results), results }, text)
+        const structured = { site: resolved.site, ok: !hasErrors(results), results }
+        return results.length ? okWithData(structured, text) : ok(structured, text)
     }))
 
     server.registerTool('add_plugin', {

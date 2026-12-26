@@ -4,7 +4,7 @@ import { addPlugin, createSite, validate } from '@nera-static/nera'
 import { tempDir, writeFiles } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { activateShim } from '../src/runtime.js'
-import { connect, makeRoot, siteFiles, textOf } from './helpers.js'
+import { connect, expectDataText, makeRoot, siteFiles, textOf } from './helpers.js'
 
 let env
 let mcp
@@ -376,6 +376,7 @@ describe('build', () => {
         expect(calls).toEqual([{ command: 'nera', args: ['build', '--json'], cwd: env.site }])
         expect(result.isError).toBeUndefined()
         expect(result.structuredContent).toEqual({ site: 'site', ok: true, results: [] })
+        expect(textOf(result)).toBe('Built "site" into its output folder. Call preview to look at it.')
     })
 
     it('returns the output check\'s records unchanged with check: true', async () => {
@@ -384,7 +385,14 @@ describe('build', () => {
         expect(calls[0].args).toEqual(['build', '--json', '--check'])
         expect(result.isError).toBeUndefined()
         expect(result.structuredContent).toEqual({ site: 'site', ok: false, results: records })
-        expect(textOf(result)).toMatch(/1 error\(s\) and 1 warning\(s\)/)
+        expectDataText(result, 'Built "site"; the output check found 1 error(s) and 1 warning(s).')
+    })
+
+    it('keeps the sentence alone when the output check finds nothing', async () => {
+        respond = async () => ({ stdout: '{"ok":true,"results":[]}' })
+        const result = await mcp.call('build', { site: 'site', check: true })
+        expect(result.structuredContent).toEqual({ site: 'site', ok: true, results: [] })
+        expect(textOf(result)).toBe('Built "site"; the output check found 0 error(s) and 0 warning(s).')
     })
 
     it('reports a build that threw, with the end of its log', async () => {
@@ -413,13 +421,14 @@ describe('validate', () => {
         expect(expected.map((r) => r.rule).sort()).toEqual(['layout-missing', 'layout-unresolved'])
         expect(result.isError).toBeUndefined()
         expect(result.structuredContent).toEqual({ site: 'site', ok: false, results: expected })
+        expectDataText(result, '"site" has 1 error(s) and 1 warning(s); each message says how to fix it.')
         expect(calls).toEqual([])
     })
 
     it('says a clean site is valid', async () => {
         const result = await mcp.call('validate', { site: 'site' })
         expect(result.structuredContent).toEqual({ site: 'site', ok: true, results: [] })
-        expect(textOf(result)).toMatch(/is valid/)
+        expect(textOf(result)).toBe('"site" is valid. Call build or preview next.')
     })
 })
 

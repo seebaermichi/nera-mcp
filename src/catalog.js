@@ -1,6 +1,6 @@
 import { CatalogError, listCatalog } from '@nera-static/nera'
 import { z } from 'zod'
-import { ok, tool, ToolError } from './results.js'
+import { ok, okWithData, tool, ToolError } from './results.js'
 
 /**
  * The three catalogs, as the tools and resources present them. The registry
@@ -99,10 +99,10 @@ export function registerCatalogTools(server, ctx, { hosted = false } = {}) {
             const items = needle
                 ? all.filter((item) => `${item.package} ${item.description}`.toLowerCase().includes(needle))
                 : all
-            const text = items.length
-                ? `Found ${items.length} ${kind.title}: ${items.map((item) => item.name).join(', ')}. ${next}`
-                : `No ${kind.title} found${query ? ` for "${query}"` : ''}.`
-            return ok({ [kindName]: items }, text)
+            const structured = { [kindName]: items }
+            return items.length
+                ? okWithData(structured, `Found ${items.length} ${kind.title}: ${items.map((item) => item.name).join(', ')}. ${next}`)
+                : ok(structured, `No ${kind.title} found${query ? ` for "${query}"` : ''}.`)
         }))
     }
 }

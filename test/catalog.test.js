@@ -1,6 +1,6 @@
 import { BUNDLED_STARTERS } from '@nera-static/nera'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { connect, makeRoot, textOf } from './helpers.js'
+import { connect, expectDataText, makeRoot, textOf } from './helpers.js'
 
 const REGISTRY_SEARCH = 'https://registry.npmjs.org/-/v1/search'
 
@@ -91,7 +91,7 @@ describe('list_plugins', () => {
             expect.objectContaining({ name: 'tags', package: '@nera-static/plugin-tags', official: true }),
             expect.objectContaining({ name: 'nera-plugin-emoji', package: 'nera-plugin-emoji', official: false }),
         ])
-        expect(textOf(result)).toMatch(/add_plugin/)
+        expectDataText(result, 'Found 4 plugins: new, sitemap, tags, nera-plugin-emoji. Pass `name` of an official plugin to add_plugin.')
     })
 
     it('asks the registry by keyword only (no network beyond the injected fetch)', async () => {
@@ -107,7 +107,7 @@ describe('list_plugins', () => {
         expect(result.structuredContent.plugins.map((p) => p.name)).toEqual(['sitemap'])
         const none = await mcp.call('list_plugins', { query: 'nothing-like-this' })
         expect(none.structuredContent.plugins).toEqual([])
-        expect(textOf(none)).toMatch(/No plugins found for "nothing-like-this"/)
+        expect(textOf(none)).toBe('No plugins found for "nothing-like-this".')
     })
 })
 
@@ -127,7 +127,8 @@ describe('list_starters', () => {
         for (const variant of byName.business.variants) expect(Object.keys(variant).sort()).toEqual(['id', 'label'])
         expect(byName.blank).not.toHaveProperty('variants')
         expect(byName['@acme/nera-starter-shop']).not.toHaveProperty('variants')
-        expect(textOf(result)).toMatch(/`variants`[\s\S]*`variant`/)
+        expectDataText(result, 'Found 5 starter kits: blank, blog, business, @acme/nera-starter-shop, nera-starter-docs. ' +
+            'Pass `name` as `starter` to create_site; for an entry with `variants`, ask the user which look they want and pass its `id` as `variant`.')
         const { tools } = await mcp.client.listTools()
         expect(tools.find((t) => t.name === 'list_starters').description).toMatch(/`variants`[\s\S]*`variant`/)
         const createSite = tools.find((t) => t.name === 'create_site')
@@ -144,6 +145,7 @@ describe('list_themes', () => {
             ['blog', true],
             ['@acme/theme-dark', false],
         ])
+        expectDataText(result, 'Found 2 themes: blog, @acme/theme-dark. Pass `name` as `theme` to create_site.')
     })
 })
 
@@ -154,9 +156,6 @@ describe('the local wording', () => {
         expect(description('list_starters')).toMatch(/Without a network connection it lists the official starters only\.$/)
         expect(description('list_themes')).toMatch(/takes an entry's `name` as its `theme`\.$/)
         expect(description('list_plugins')).toMatch(/are installed into a site by their `name`\.$/)
-        expect(textOf(await mcp.call('list_starters'))).toMatch(/\. Pass `name` as `starter` to create_site; for an entry with `variants`/)
-        expect(textOf(await mcp.call('list_themes'))).toMatch(/\. Pass `name` as `theme` to create_site\.$/)
-        expect(textOf(await mcp.call('list_plugins'))).toMatch(/\. Pass `name` of an official plugin to add_plugin\.$/)
     })
 })
 

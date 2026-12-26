@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 -   `create_site`, local and hosted: the result's text ends with the starter's first steps, word for word. Before, it only pointed at `firstSteps` in the structured result, so a client that hands the model only the text (claude.ai) never showed them. `firstSteps` itself is unchanged.
+-   The texts of the local `get_site`, `read_page`, `validate` and `build` (the last two when there are findings) and of `list_starters`, `list_themes` and `list_plugins`, local and hosted, end with the data they return, as JSON: the page list, the page's body, the findings, the entries with their `variants`. Before, only the structured result had it. The structured results are unchanged.
 
 ## [1.15.1] - 2026-12-26
 

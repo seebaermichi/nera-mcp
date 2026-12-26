@@ -9,7 +9,7 @@ import { SignInRequiredError } from '../src/hosted/provider.js'
 import { createRepoClient } from '../src/hosted/repo.js'
 import { repoFolder, treeFolders } from '../src/hosted/tools/read.js'
 import { API, connectHosted, fakeGitHub } from './helpers/fake-github.js'
-import { expectError, SITE_PACKAGE, textOf } from './helpers.js'
+import { expectDataText, expectError, SITE_PACKAGE, textOf } from './helpers.js'
 
 /** Wording that instructs the model or points it to another tool, which Anthropic's directory refuses in a description. */
 const INSTRUCTION = new RegExp([
@@ -217,7 +217,7 @@ describe('resources and prompts', () => {
         expect(description('list_plugins')).toMatch(/are added to a signed-in user's site by their `name`\.$/)
         const themes = await client.callTool({ name: 'list_themes', arguments: {} })
         expect(themes.structuredContent.themes.map((item) => item.name)).toEqual(['blog'])
-        expect(textOf(themes)).toMatch(/Found 1 themes: blog\. create_site takes no theme here/)
+        expectDataText(themes, 'Found 1 themes: blog. create_site takes no theme here: a new site gets its look from a starter (list_starters).')
         expect(textOf(themes)).not.toMatch(/`theme`/)
         const plugins = await client.callTool({ name: 'list_plugins', arguments: {} })
         expect(textOf(plugins)).toContain('Found 1 plugins: tags. For a signed-in user, add_plugin takes the `name` ' +

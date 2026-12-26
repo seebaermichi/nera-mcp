@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { writeFiles } from '@nera-static/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { connect, makeRoot, SITE_PACKAGE, textOf } from './helpers.js'
+import { connect, expectDataText, makeRoot, SITE_PACKAGE, textOf } from './helpers.js'
 
 let env
 let mcp
@@ -92,6 +92,7 @@ describe('get_site', () => {
             plugins: ['@nera-static/plugin-navigation'],
             pages: ['pages/blog/first.md', 'pages/index.md'],
         })
+        expectDataText(result, 'Site "site" has 2 page(s) and 1 plugin(s).')
     })
 
     it('reads the given site, not the process working directory', async () => {
@@ -107,7 +108,8 @@ describe('get_site', () => {
         const result = await mcp.call('get_site', { site: 'site' })
         expect(result.isError).toBeUndefined()
         expect(result.structuredContent.appConfigError).toBeTruthy()
-        expect(textOf(result)).toMatch(/Problems/)
+        const { appConfigError } = result.structuredContent
+        expectDataText(result, `Site "site" has 1 page(s) and 1 plugin(s). Problems: ${appConfigError}`)
     })
 
     it('refuses a folder that is not a Nera site', async () => {
@@ -143,6 +145,7 @@ describe('read_page', () => {
             frontmatter: { layout: 'pages/default.pug', title: 'Home' },
             body: '# Welcome\n',
         })
+        expectDataText(result, 'Read pages/index.md (layout: pages/default.pug).')
     })
 
     it('keeps unquoted dates as the text they are written as', async () => {
@@ -158,6 +161,9 @@ describe('read_page', () => {
         expect(result.structuredContent.frontmatter).toBeNull()
         expect(result.structuredContent.frontmatterError).toBeTruthy()
         expect(result.structuredContent.body).toBe('Body\n')
+        const { frontmatterError } = result.structuredContent
+        expectDataText(result, `Read pages/bad.md, but its frontmatter is invalid YAML: ${frontmatterError} ` +
+            'Fix it with write_page, passing the whole frontmatter.')
     })
 
     it('says when the page does not exist', async () => {

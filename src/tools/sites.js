@@ -6,7 +6,7 @@ import { byString } from '@nera-static/plugin-utils/sort'
 import { isInside } from '@nera-static/plugin-utils/urls'
 import { z } from 'zod'
 import { resolveInRoot } from '../paths.js'
-import { ok, tool, ToolError } from '../results.js'
+import { ok, okWithData, tool, ToolError } from '../results.js'
 
 const CLI_PACKAGE = '@nera-static/nera'
 /** How deep `list_sites` looks below the root (the root itself is depth 0). */
@@ -203,6 +203,6 @@ export function registerSiteTools(server, ctx) {
         const problems = [model.appConfigError, model.themeError].filter(Boolean)
         const text = `Site "${resolved.site}" has ${pages.length} page(s) and ${plugins.length} plugin(s).`
             + (problems.length ? ` Problems: ${problems.join(' ')}` : '')
-        return ok(structured, text)
+        return okWithData(structured, text)
     }))
 }

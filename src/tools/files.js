@@ -4,7 +4,7 @@ import { isInside } from '@nera-static/plugin-utils/urls'
 import { z } from 'zod'
 import { NO_WRITE_SEGMENTS, composePage, parsePage, refuseSecrets, refuseSegments, requireLayout } from '../pages.js'
 import { resolveInRoot } from '../paths.js'
-import { ok, tool, ToolError } from '../results.js'
+import { ok, okWithData, tool, ToolError } from '../results.js'
 import { relativeTo, resolveSite, siteFolders, siteInput } from './sites.js'
 
 /** Larger files are refused by read_file: a model cannot use them whole. */
@@ -97,7 +97,7 @@ export function registerFileTools(server, ctx) {
             ? `Read ${target.path}, but its frontmatter is invalid YAML: ${error} Fix it with write_page, ` +
                 'passing the whole frontmatter.'
             : `Read ${target.path} (layout: ${frontmatter.layout ?? 'none — the build skips this page'}).`
-        return ok(structured, text)
+        return okWithData(structured, text)
     }))
 
     server.registerTool('write_page', {

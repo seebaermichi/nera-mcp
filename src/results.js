@@ -18,7 +18,8 @@ export class ToolError extends Error {
  * a human or a client that ignores structured content.
  *
  * @param {object} structured the result as JSON (`structuredContent`)
- * @param {string} text one or two sentences saying what happened and what to do next
+ * @param {string} text one or two sentences saying what happened and what to do next;
+ *   when they leave out data the model needs, use `okWithData`
  * @returns {{ content: Array<{ type: 'text', text: string }>, structuredContent: object }}
  */
 export function ok(structured, text) {
@@ -26,6 +27,20 @@ export function ok(structured, text) {
         content: [{ type: 'text', text }],
         structuredContent: structured,
     }
+}
+
+/**
+ * A successful tool result whose text carries the data too: the sentence, a
+ * blank line, then `structured` as JSON, whole. For tools that are called for
+ * their data (a page, a list of findings): some clients hand the model only
+ * the text.
+ *
+ * @param {object} structured the result as JSON (`structuredContent`)
+ * @param {string} sentence what `ok` takes as its text
+ * @returns {{ content: Array<{ type: 'text', text: string }>, structuredContent: object }}
+ */
+export function okWithData(structured, sentence) {
+    return ok(structured, `${sentence}\n\n${JSON.stringify(structured)}`)
 }
 
 /**

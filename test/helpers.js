@@ -80,6 +80,17 @@ export function textOf(result) {
     return result.content?.[0]?.text ?? ''
 }
 
+/**
+ * Expects a result whose text is `sentence`, a blank line, then the whole
+ * `structuredContent` as JSON: a client may hand the model the text alone.
+ */
+export function expectDataText(result, sentence) {
+    const start = `${sentence}\n\n`
+    const text = textOf(result)
+    expect(text.slice(0, start.length)).toBe(start)
+    expect(JSON.parse(text.slice(start.length))).toEqual(result.structuredContent)
+}
+
 /** Expects `result` to be a tool error whose text matches `pattern`. */
 export function expectError(result, pattern) {
     expect(result.isError).toBe(true)
