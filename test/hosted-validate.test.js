@@ -12,7 +12,7 @@ import { createRepoClient } from '../src/hosted/repo.js'
 import { registerHostedValidateTool } from '../src/hosted/tools/validate.js'
 import { createRunner } from '../src/runner.js'
 import { API, connectHosted, fakeGitHub } from './helpers/fake-github.js'
-import { expectError, SITE_PACKAGE, textOf } from './helpers.js'
+import { expectDataText, expectError, SITE_PACKAGE, textOf } from './helpers.js'
 
 const SITE = 'octo/site'
 const SECRET = 'SERVER-SECRET-4711'
@@ -202,7 +202,7 @@ describe('validate', () => {
             counts: { errors: local.filter((r) => r.severity === 'error').length, warnings: local.filter((r) => r.severity !== 'error').length },
             results: local,
         })
-        expect(textOf(result)).toMatch(/"octo\/site" \(main\) has 1 error\(s\)/)
+        expectDataText(result, '"octo/site" (main) has 1 error(s) and 0 warning(s); each message says how to fix it.')
         // a site without a theme package downloads nothing from the registry
         expect(registry.requests).toEqual([])
         await expectNoCheckout()
@@ -259,7 +259,7 @@ describe('validate', () => {
         repo.refs.set('nera-draft', repo.refs.get('main'))
         const result = await session.call('validate', { site: SITE })
         expect(result.structuredContent).toMatchObject({ ok: true, counts: { errors: 0, warnings: 0 }, results: [] })
-        expect(textOf(result)).toMatch(/is valid\. Call publish/)
+        expect(textOf(result)).toBe('"octo/site" (nera-draft) is valid. Call publish to put the draft live.')
     })
 
     it('downloads the theme version the lockfile pins and validates like a local validate with that theme installed', async () => {

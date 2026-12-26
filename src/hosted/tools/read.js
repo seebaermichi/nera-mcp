@@ -15,7 +15,7 @@ import { isPlainObject } from '@nera-static/plugin-utils/values'
 import yaml from 'yaml'
 import { z } from 'zod'
 import { parsePage, refuseSecrets } from '../../pages.js'
-import { fail, ok, tool, ToolError } from '../../results.js'
+import { fail, ok, okWithData, tool, ToolError } from '../../results.js'
 import { isNeraSite, neraRange, sitePlugins } from '../../tools/sites.js'
 import { GitHubError } from '../github.js'
 import { SignInRequiredError } from '../provider.js'
@@ -282,7 +282,7 @@ export function registerHostedReadTools(server, { repos }) {
         const text = `Site "${target.site}" has ${pages.length} page(s) and ${plugins.length} plugin(s).${draftText}`
             + (tree.truncated ? ' The repository is too large for GitHub to list in full, so the page list may be incomplete.' : '')
             + (appConfigError ? ` Problem: config/app.yaml is invalid YAML: ${appConfigError}` : '')
-        return ok(structured, text)
+        return okWithData(structured, text)
     }))
 
     server.registerTool('read_page', {
@@ -312,7 +312,7 @@ export function registerHostedReadTools(server, { repos }) {
             ? `Read ${file}, but its frontmatter is invalid YAML: ${error} Fix it with write_page, ` +
                 'passing the whole frontmatter.'
             : `Read ${file} (layout: ${frontmatter.layout ?? 'none — the build skips this page'}).`
-        return ok(structured, text)
+        return okWithData(structured, text)
     }))
 
     server.registerTool('read_file', {

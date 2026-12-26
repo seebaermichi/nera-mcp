@@ -301,7 +301,7 @@ describe('get_site', () => {
             pages: ['pages/blog/first.md', 'pages/index.md'],
             draft: { exists: false, ahead: 0 },
         })
-        expect(textOf(result)).toBe('Site "octo/site" has 2 page(s) and 1 plugin(s). It has no unpublished changes.')
+        expectDataText(result, 'Site "octo/site" has 2 page(s) and 1 plugin(s). It has no unpublished changes.')
     })
 
     it('reads from nera-draft while it exists and counts its unpublished commits', async () => {
@@ -313,7 +313,7 @@ describe('get_site', () => {
         expect(result.structuredContent.branch).toBe('nera-draft')
         expect(result.structuredContent.draft).toEqual({ exists: true, ahead: 2 })
         expect(result.structuredContent.pages).toEqual(['pages/blog/first.md', 'pages/index.md', 'pages/new.md', 'pages/other.md'])
-        expect(textOf(result)).toContain('Its draft (nera-draft) holds 2 unpublished commit(s)')
+        expectDataText(result, 'Site "octo/site" has 4 page(s) and 1 plugin(s). Its draft (nera-draft) holds 2 unpublished commit(s); publish puts them live.')
     })
 
     it('follows folders.pages from config/app.yaml and keeps root views without theme/', async () => {
@@ -340,7 +340,18 @@ describe('get_site', () => {
         expect(bad.isError).toBeFalsy()
         expect(bad.structuredContent.app).toEqual({})
         expect(bad.structuredContent.appConfigError).toEqual(expect.any(String))
-        expect(textOf(bad)).toMatch(/config\/app\.yaml is invalid YAML/)
+        expectDataText(bad, 'Site "octo/bad-yaml" has 0 page(s) and 1 plugin(s). It has no unpublished changes. ' +
+            `Problem: config/app.yaml is invalid YAML: ${bad.structuredContent.appConfigError}`)
+    })
+
+    it('says when GitHub does not list the repository in full', async () => {
+        github.intercept = (request) => (request.path.includes('/git/trees/')
+            ? Response.json({ tree: [], truncated: true })
+            : undefined)
+        const result = await session.call('get_site', { site: SITE })
+        expect(result.structuredContent.pagesTruncated).toBe(true)
+        expectDataText(result, 'Site "octo/site" has 0 page(s) and 1 plugin(s). It has no unpublished changes. ' +
+            'The repository is too large for GitHub to list in full, so the page list may be incomplete.')
     })
 
     it('refuses a pages folder that leaves the repository', async () => {
@@ -403,7 +414,7 @@ describe('read_page', () => {
             frontmatter: { layout: 'pages/default.pug', title: 'Home' },
             body: '# Welcome\n',
         })
-        expect(textOf(result)).toBe('Read pages/index.md (layout: pages/default.pug).')
+        expectDataText(result, 'Read pages/index.md (layout: pages/default.pug).')
     })
 
     it('reads the draft version of a page while the draft exists', async () => {
@@ -420,7 +431,9 @@ describe('read_page', () => {
         expect(result.isError).toBeFalsy()
         expect(result.structuredContent.frontmatter).toBeNull()
         expect(result.structuredContent.frontmatterError).toEqual(expect.any(String))
-        expect(textOf(result)).toMatch(/frontmatter is invalid YAML/)
+        const { frontmatterError } = result.structuredContent
+        expectDataText(result, `Read pages/bad.md, but its frontmatter is invalid YAML: ${frontmatterError} ` +
+            'Fix it with write_page, passing the whole frontmatter.')
     })
 
     it('refuses a missing page, a path outside the pages folder and a non-Markdown file', async () => {

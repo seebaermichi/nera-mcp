@@ -13,7 +13,7 @@
 // There is no hosted `build`: it would run the site's local plugins, which is
 // user code, on the server.
 import { hasErrors, validateSite } from '@nera-static/validate'
-import { ok } from '../../results.js'
+import { ok, okWithData } from '../../results.js'
 import { countBySeverity } from '../../tools/cli.js'
 import { DRAFT_BRANCH } from '../repo.js'
 import { createSiteAccess, hostedSiteInput, hostedTool } from './read.js'
@@ -55,6 +55,7 @@ export function registerHostedValidateTool(server, { repos, userId, checkouts, v
             ? `"${target.site}" (${target.branch}) has ${counts.errors} error(s) and ${counts.warnings} warning(s); ` +
                 'each message says how to fix it.'
             : `"${target.site}" (${target.branch}) is valid.${target.draft.exists ? ' Call publish to put the draft live.' : ''}`
-        return ok({ site: target.site, branch: target.branch, ok: !hasErrors(results), counts, results }, text)
+        const structured = { site: target.site, branch: target.branch, ok: !hasErrors(results), counts, results }
+        return results.length ? okWithData(structured, text) : ok(structured, text)
     }))
 }
