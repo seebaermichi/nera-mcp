@@ -54,7 +54,7 @@
     "dependencies": {
         "@modelcontextprotocol/sdk": "^1.32.2",
         "@nera-static/core": "^4.24.0",
-        "@nera-static/nera": "^1.35.1",
+        "@nera-static/nera": "^1.36.0",
         "@nera-static/plugin-utils": "^1.14.0",
         "@nera-static/validate": "^1.16.0",
         "express": "^5.3.0",

@@ -1,5 +1,6 @@
-// The temporary checkout of the hosted `validate` (L7b). The
-// hosted server builds nothing and runs no npm: it downloads a site's tarball
+// The temporary checkout of the hosted `validate` (L7b), and the environments
+// of the hosted server's child processes (`checkoutEnv`, `registryEnv`).
+// `validate` builds nothing and runs no npm: it downloads a site's tarball
 // from GitHub, unpacks it with the system `tar` into a fresh folder, deletes
 // every symbolic link (and anything else that is not a plain file or folder),
 // downloads the one theme package `config/app.yaml` names from the npm
@@ -43,8 +44,12 @@ const MAX_PACKUMENT_BYTES = 5 * 1024 * 1024
 const THEME_PACKAGE = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/
 /** The lockfiles that may pin the theme's version. */
 const LOCKFILES = ['package-lock.json', 'npm-shrinkwrap.json']
-/** The only host the checkout downloads a package from. */
+/** The only host the hosted `validate` and `add_plugin` download a package from. */
 export const NPM_REGISTRY = 'https://registry.npmjs.org/'
+/** A proxy nothing listens on, for every host npm must not reach. */
+const DEAD_PROXY = 'http://127.0.0.1:9'
+/** A folder that does not exist, for the files npm must not find. */
+const NOWHERE = '/nonexistent/nera-mcp'
 /** The package.json fields that name the site's theme package, in the order they are searched. */
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies']
 
@@ -59,6 +64,36 @@ export function checkoutEnv(env = process.env) {
     const stripped = { NO_COLOR: '1' }
     if (env.PATH !== undefined) stripped.PATH = env.PATH
     return stripped
+}
+
+/**
+ * The environment of an npm that may reach the npm registry only, on top of
+ * `checkoutEnv`. A package of the registry can itself depend on a git
+ * repository or a URL, which npm would fetch from this server: every host but
+ * the registry's goes to a dead proxy, and git is a program that does not
+ * exist. The machine's user and global npmrc are not read; the two paths
+ * differ because npm refuses to load one file twice. An npm that cannot connect gives up after
+ * one short retry instead of minutes. Settings of npm's that do this directly
+ * (`allow-git`, `allow-remote`) are missing in npm 10.
+ *
+ * @param {Record<string, string|undefined>} [env]
+ * @returns {Record<string, string>}
+ */
+export function registryEnv(env = process.env) {
+    return {
+        ...checkoutEnv(env),
+        npm_config_registry: NPM_REGISTRY,
+        npm_config_proxy: DEAD_PROXY,
+        npm_config_https_proxy: DEAD_PROXY,
+        npm_config_noproxy: new URL(NPM_REGISTRY).hostname,
+        npm_config_git: `${NOWHERE}/git`,
+        npm_config_userconfig: `${NOWHERE}/user-npmrc`,
+        npm_config_globalconfig: `${NOWHERE}/global-npmrc`,
+        npm_config_fetch_retries: '1',
+        npm_config_fetch_retry_mintimeout: '1000',
+        npm_config_fetch_retry_maxtimeout: '5000',
+        npm_config_fetch_timeout: '30000',
+    }
 }
 
 /**

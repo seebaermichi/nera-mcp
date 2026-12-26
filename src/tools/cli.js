@@ -79,7 +79,7 @@ async function starterArg(ctx, starter) {
  * @returns {{ name: string, pkg: string }}
  * @throws {ToolError}
  */
-function addPluginPackage(spec) {
+export function addPluginPackage(spec) {
     try {
         return pluginPackage(spec)
     } catch (error) {

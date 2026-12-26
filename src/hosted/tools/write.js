@@ -27,8 +27,8 @@ const messageInput = z
     .describe('The commit message: one line saying what the change does, e.g. "Add the about page" or "Fix a typo on the home page". Each call makes one commit with it.')
 
 /** What every successful write tells the model to do next. */
-const NEXT = `Nothing is live yet: the change waits on the draft branch ${DRAFT_BRANCH}. Call validate to check the ` +
-    'site, then publish to put the draft live.'
+export const NEXT = `Nothing is live yet: the change waits on the draft branch ${DRAFT_BRANCH}. Call validate to ` +
+    'check the site, then publish to put the draft live.'
 
 /**
  * Refuses a path the repository's tree cannot take as a file: one below a

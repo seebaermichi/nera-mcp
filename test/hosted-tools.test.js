@@ -48,10 +48,10 @@ afterEach(async () => {
 })
 
 describe('registration', () => {
-    it('offers create_site and the read, write, validate, publish and preview tools next to the catalog tools when a user is bound', async () => {
+    it('offers create_site, add_plugin and the read, write, validate, publish and preview tools next to the catalog tools when a user is bound', async () => {
         const { tools } = await session.client.listTools()
         expect(tools.map((tool) => tool.name).sort()).toEqual([
-            'create_site', 'delete_page', 'get_site', 'list_plugins', 'list_sites', 'list_starters', 'list_themes', 'preview', 'publish', 'read_file', 'read_page', 'validate', 'write_file', 'write_page',
+            'add_plugin', 'create_site', 'delete_page', 'get_site', 'list_plugins', 'list_sites', 'list_starters', 'list_themes', 'preview', 'publish', 'read_file', 'read_page', 'validate', 'write_file', 'write_page',
         ])
     })
 
@@ -74,6 +74,7 @@ describe('registration', () => {
             write_file: WRITE,
             delete_page: WRITE,
             create_site: [false, false, true],
+            add_plugin: [false, false, true],
             publish: [false, true, true],
         }
         const { tools } = await session.client.listTools()

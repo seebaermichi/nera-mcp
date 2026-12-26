@@ -13,6 +13,7 @@ import { titlesInAnnotations } from '../tool-titles.js'
 import { sharedCheckouts } from './checkout.js'
 import { createRepoClient } from './repo.js'
 import { registerHostedCreateTool } from './tools/create.js'
+import { registerHostedPluginTool } from './tools/plugin.js'
 import { registerHostedPublishTools } from './tools/publish.js'
 import { registerHostedReadTools } from './tools/read.js'
 import { registerHostedValidateTool } from './tools/validate.js'
@@ -58,6 +59,7 @@ function serverInfo(issuer) {
  * @param {(token: string) => ReturnType<typeof createRepoClient>} [options.createRepo] builds the repository client (injected so tests talk to a fake GitHub)
  * @param {ReturnType<typeof import('./checkout.js').createCheckouts>} [options.checkouts] the temporary checkouts of `validate`; the process-wide ones by default, since this server lives for one request only
  * @param {typeof import('@nera-static/nera').siteFiles} [options.siteFiles] gives a new site's files for `create_site` (the CLI's `siteFiles`; injected so tests run no npm)
+ * @param {typeof import('@nera-static/nera').pluginFiles} [options.pluginFiles] gives the files a plugin changes in a site for `add_plugin` (the CLI's `pluginFiles`; injected so tests run no npm)
  * @param {(ms: number) => Promise<void>} [options.sleep] the pause between `publish`'s lookups of the deploy run (injected so tests do not wait)
  * @param {string} [options.docsFile] the docs the `nera://docs/llms-full.txt` resource serves; the bundled file by default
  * @param {string|URL} [options.issuer] our public origin; with it the handshake names the Nera mark in `serverInfo.icons`
@@ -70,6 +72,7 @@ export function createHostedServer({
     createRepo = (token) => createRepoClient({ token }),
     checkouts = sharedCheckouts,
     siteFiles,
+    pluginFiles,
     sleep,
     docsFile,
     issuer,
@@ -95,6 +98,7 @@ export function createHostedServer({
         registerHostedCreateTool(server, { repos, userId, siteFiles })
         registerHostedReadTools(server, { repos })
         registerHostedWriteTools(server, { repos })
+        registerHostedPluginTool(server, { repos, userId, pluginFiles })
         registerHostedValidateTool(server, { repos, userId, checkouts })
         registerHostedPublishTools(server, { repos, sleep })
         registerHostedPrompts(server)

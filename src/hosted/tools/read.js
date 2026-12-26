@@ -7,8 +7,8 @@
 // write tools commit), else from `main`. The page rules are the local mode's
 // (src/pages.js), the folders are core's (`computeFolders`). The site lookup
 // (`createSiteAccess`) and the error wrapper (`hostedTool`) are shared with
-// the write, validate and publish tools (./write.js, ./validate.js,
-// ./publish.js).
+// the write, plugin, validate and publish tools (./write.js, ./plugin.js,
+// ./validate.js, ./publish.js).
 import path from 'node:path'
 import { computeFolders, defaultSettings } from '@nera-static/core'
 import { isPlainObject } from '@nera-static/plugin-utils/values'
@@ -181,10 +181,11 @@ export function createSiteAccess(repos) {
 
     /**
      * Reads `file` at `ref` (default: the site's read ref), refusing a
-     * symbolic link and a folder.
+     * symbolic link and a folder. A file over `maxBytes` comes with `content`
+     * null.
      */
-    async function readAt(target, file, what, ref = target.ref) {
-        const found = await target.client.readFile(target.site, file, ref, { maxBytes: MAX_READ_BYTES })
+    async function readAt(target, file, what, ref = target.ref, maxBytes = MAX_READ_BYTES) {
+        const found = await target.client.readFile(target.site, file, ref, { maxBytes })
         if (found?.type === 'symlink') {
             throw new ToolError(`"${file}" is a symbolic link in ${target.site}; these tools do not follow links. ` +
                 'Use the file it points to instead.')
