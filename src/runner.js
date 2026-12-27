@@ -2,6 +2,7 @@ import { spawn as nodeSpawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { killSurvivors, killTree } from '@nera-static/plugin-utils/process'
 import { activeShim, npmScripts, ownNpm, withPathPrefix } from './runtime.js'
 
 const require = createRequire(import.meta.url)
@@ -142,70 +143,6 @@ function hasExited(child) {
 }
 
 /**
- * `taskkill` by its absolute path: Windows looks for a bare command name in
- * the working directory before PATH, so a `taskkill.exe` there would run
- * instead.
- */
-const TASKKILL = path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe')
-
-/**
- * Ends a child's whole process tree on Windows: `taskkill /pid <pid> /T /F`,
- * spawned without a shell and with its output ignored. Its failure (the
- * process is gone already) is swallowed; when `taskkill` cannot even start,
- * the child itself is terminated, so at least it does not survive.
- *
- * @param {import('node:child_process').ChildProcess} child
- * @param {typeof nodeSpawn} spawn
- */
-function killWindowsTree(child, spawn) {
-    const killChild = () => {
-        try {
-            child.kill('SIGKILL')
-        } catch {
-            // already gone
-        }
-    }
-    try {
-        const taskkill = spawn(TASKKILL, ['/pid', String(child.pid), '/T', '/F'], {
-            stdio: 'ignore',
-            shell: false,
-            windowsHide: true,
-        })
-        taskkill.on('error', killChild)
-    } catch {
-        killChild()
-    }
-}
-
-/**
- * Sends `signal` to a child and everything it started: its process group on
- * POSIX, its process tree (`taskkill /T /F`, always forced) on Windows.
- *
- * @param {import('node:child_process').ChildProcess} child
- * @param {NodeJS.Signals} signal
- * @param {{ platform: NodeJS.Platform, spawn: typeof nodeSpawn }} options
- */
-function signalGroup(child, signal, { platform, spawn }) {
-    if (platform === 'win32') {
-        killWindowsTree(child, spawn)
-        return
-    }
-    try {
-        if (child.pid) {
-            process.kill(-child.pid, signal)
-            return
-        }
-    } catch {
-        // the group is gone already, or this child leads none: signal the child itself
-    }
-    try {
-        child.kill(signal)
-    } catch {
-        // already gone
-    }
-}
-
-/**
  * Stops a child and everything it started. On POSIX: SIGTERM to its process
  * group, then SIGKILL when it is still running after `grace` milliseconds, and
  * SIGKILL to what is left of the group once it has exited. On Windows:
@@ -225,16 +162,16 @@ export function stopChild(child, { grace = KILL_GRACE_MS, platform = process.pla
     // never started (no pid), or exited long ago: nothing to stop, and its
     // group id may belong to someone else by now
     if (!child.pid || hasExited(child)) return Promise.resolve()
-    const tree = { platform, spawn }
+    const kill = (signal) => killTree(child, { signal, platform, spawn })
     return new Promise((resolve) => {
-        const timer = setTimeout(() => signalGroup(child, 'SIGKILL', tree), grace)
+        const timer = setTimeout(() => kill('SIGKILL'), grace)
         child.once('exit', () => {
             clearTimeout(timer)
             // what the child started may outlive it: end the rest of the group
-            if (platform !== 'win32') signalGroup(child, 'SIGKILL', tree)
+            killSurvivors(child, { platform })
             resolve()
         })
-        signalGroup(child, 'SIGTERM', tree)
+        kill('SIGTERM')
     })
 }
 

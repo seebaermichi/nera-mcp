@@ -119,6 +119,8 @@ describe('create_site', () => {
             name: 'Holm & Sons',
             lang: 'de',
             lockfile: true,
+            lockfileTimeout: 60_000,
+            isolateNpm: true,
             env: {
                 NO_COLOR: '1',
                 npm_config_logs_max: '0',
@@ -240,6 +242,27 @@ describe('create_site fails without a repository', () => {
         expect(textOf(result)).toContain('Creating the site\'s files failed: The starter "blog" has no variant "nope".\nNothing was created on GitHub.')
         expect(github.requests).toEqual([])
         expect(github.repos.size).toBe(0)
+    })
+
+    it.each([
+        [
+            'registry_timeout',
+            'The npm registry did not answer within 60 s.',
+            'Wait a few minutes, then call create_site again with the same arguments.',
+        ],
+        [
+            'registry_failed',
+            'npm could not lock the site\'s dependencies: code E503',
+            'This is usually the npm registry and not an argument of the call: wait a few minutes, then call ' +
+                'create_site again.',
+        ],
+    ])('when npm fails at the lockfile (%s): says to wait, and asks nothing of GitHub', async (code, message, hint) => {
+        siteFiles = async () => { throw Object.assign(new Error(message), { code }) }
+        const result = await session.call('create_site', { name: NAME, starter: 'blog' })
+        expect(result.isError).toBe(true)
+        expect(textOf(result)).toBe(`Creating the site's files failed: ${message}\nNothing was created on GitHub. ` +
+            hint)
+        expect(github.requests).toEqual([])
     })
 
     it('when a file comes without content, or the set without config/app.yaml', async () => {

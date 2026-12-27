@@ -24,7 +24,7 @@ import {
 import { z } from 'zod'
 import { ok, ToolError } from '../../results.js'
 import { tail } from '../../tools/cli.js'
-import { checkoutEnv } from '../checkout.js'
+import { checkoutEnv, LOCKFILE_TIMEOUT_MS } from '../checkout.js'
 import { GitHubError } from '../github.js'
 import { BASE_BRANCH } from '../repo.js'
 import { hostedTool, RECONNECT } from './read.js'
@@ -105,6 +105,26 @@ function fileSet(files) {
             'on GitHub; call create_site again, or with another starter.')
     }
     return set
+}
+
+/**
+ * What to do after `siteFiles` failed. For npm's failures at the lockfile
+ * (their `code`) no argument of the call is the usual cause, so the hint is to
+ * wait; the message already names npm's own reason.
+ *
+ * @param {Error & {code?: string}} error
+ * @returns {string}
+ */
+function filesHint(error) {
+    if (error?.code === 'registry_timeout') {
+        return 'Wait a few minutes, then call create_site again with the same arguments.'
+    }
+    if (error?.code === 'registry_failed') {
+        return 'This is usually the npm registry and not an argument of the call: wait a few minutes, then call ' +
+            'create_site again.'
+    }
+    return 'Fix what the message names (a `variant` the starter does not have, the npm registry not answering), ' +
+        'then call create_site again.'
 }
 
 /**
@@ -220,24 +240,33 @@ export function registerHostedCreateTool(server, {
             // Before the files: a lost sign-in fails the call without npm having run.
             const client = await repos()
 
-            // Every progress line is collected for the result. npm gets the
-            // checkout's stripped environment (no token, no `NERA_MCP_*`
-            // setting), and the call's signal stops it.
+            // Every progress line is collected for the result. `isolateNpm`
+            // gives every child (npm, and the `tar` of a starter) only the PATH
+            // of `env` and keeps npm's cache and logs in the folder `siteFiles`
+            // removes. The call's signal stops them.
             const lines = []
             const log = (line) => lines.push(line)
             let files
             let firstSteps
             try {
                 const site = await siteFiles(name, {
-                    starter: spec, variant, name: title, lang, lockfile: true, env: checkoutEnv(), signal, log,
+                    starter: spec,
+                    variant,
+                    name: title,
+                    lang,
+                    lockfile: true,
+                    lockfileTimeout: LOCKFILE_TIMEOUT_MS,
+                    isolateNpm: true,
+                    env: checkoutEnv(),
+                    signal,
+                    log,
                 })
                 files = fileSet(site?.files)
                 firstSteps = site.firstSteps ?? null
             } catch (error) {
                 if (error instanceof ToolError) throw error
                 throw new ToolError(`Creating the site's files failed: ${error.message}\nNothing was created on ` +
-                    'GitHub. Fix what the message names (a `variant` the starter does not have, the npm registry ' +
-                    'not answering), then call create_site again.')
+                    `GitHub. ${filesHint(error)}`)
             }
 
             let created

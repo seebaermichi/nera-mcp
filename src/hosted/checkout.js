@@ -46,6 +46,11 @@ const THEME_PACKAGE = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/
 const LOCKFILES = ['package-lock.json', 'npm-shrinkwrap.json']
 /** The only host the hosted `validate` and `add_plugin` download a package from. */
 export const NPM_REGISTRY = 'https://registry.npmjs.org/'
+/**
+ * How long npm may take to resolve the lockfile of a hosted `create_site` or
+ * `add_plugin`. Past it npm is killed with everything it started.
+ */
+export const LOCKFILE_TIMEOUT_MS = 60_000
 /** A proxy nothing listens on, for every host npm must not reach. */
 const DEAD_PROXY = 'http://127.0.0.1:9'
 /** A folder that does not exist, for the files npm must not find. */
@@ -56,11 +61,12 @@ const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependenc
 /**
  * The environment of the hosted server's children: of this process only the
  * PATH (to find `tar` and `npm`) — no token, no `NERA_MCP_*` setting reaches
- * them. An npm among them (`create_site`, `add_plugin`) writes no debug log:
- * it would keep a site's name and dependencies in the home folder of the
+ * them. An npm that runs with it (`add_plugin`'s) writes no debug log: it
+ * would keep a site's name and dependencies in the home folder of the
  * server's user, which npm finds without `HOME`. With `logs-max` 0 npm also
  * empties its log folder, so that points nowhere: the logs other npm commands
- * of the same user wrote stay.
+ * of the same user wrote stay. `create_site`'s npm takes only the PATH from
+ * here (`isolateNpm`) and logs into a folder that is removed with the call.
  *
  * @param {Record<string, string|undefined>} [env]
  * @returns {Record<string, string>}

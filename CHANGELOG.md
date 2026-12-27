@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.15.3] - 2026-12-27
+
+### Changed
+
+-   Hosted mode: the npm of `create_site` gets no environment variable of the server but `PATH` (no proxy settings either) and reads no `.npmrc`. Its cache lies in the call's temporary folder, so it leaves nothing in `~/.npm`.
+-   The floors of `@nera-static/nera` and `@nera-static/plugin-utils` are `^1.38.0` and `^1.17.0` (before, `^1.37.0` and `^1.14.0`), whose limits for npm and helpers for ending processes the server uses.
+
+### Fixed
+
+-   Hosted mode: `create_site` and `add_plugin` give npm at most 60 seconds to resolve the lockfile, then stop it with everything it started. Before, an npm registry that did not answer could keep the call, and the user's next one, waiting for minutes. The error says to wait and call again; when npm fails by itself, it carries npm's own reason, without the path of its debug log on the server.
+
 ## [1.15.2] - 2026-12-26
 
 ### Fixed

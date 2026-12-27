@@ -236,6 +236,13 @@ describe('what pluginFiles gets', () => {
         expect(files.filter((file) => existsSync(file))).toEqual([])
     })
 
+    it('60 seconds for the lockfile, and no isolateNpm, which would drop that environment', async () => {
+        await add()
+        const options = pluginFiles.mock.calls[0][1]
+        expect(options.lockfileTimeout).toBe(60_000)
+        expect(options).not.toHaveProperty('isolateNpm')
+    })
+
     it('a signal that aborts when the call is cancelled', async () => {
         const called = deferred()
         const aborted = deferred()
@@ -397,6 +404,21 @@ describe('add_plugin refuses, before it writes', () => {
         expect(textOf(result)).toBe(`Adding ${PLUGIN} failed: Downloading failed.\nCheck your network connection, ` +
             'then call add_plugin again.\nNothing was committed to octo/site. Fix what the message names (or wait, ' +
             'when the npm registry did not answer), then call add_plugin again.')
+    })
+
+    it.each([
+        ['registry_timeout', 'The npm registry did not answer within 60 s.', 'Wait a few minutes, then call add_plugin again.'],
+        [
+            'registry_failed',
+            'npm could not lock the site\'s dependencies: code ERESOLVE',
+            'Fix what the message names (or wait, when the npm registry did not answer), then call add_plugin again.',
+        ],
+    ])('npm\'s failure at the lockfile (%s), with what to do about it', async (code, reason, hint) => {
+        const message = `Resolving ${PLUGIN} failed: ${reason}`
+        pluginFiles = async () => { throw Object.assign(new Error(message), { code }) }
+        const result = await add()
+        expect(result.isError).toBe(true)
+        expect(textOf(result)).toBe(`Adding ${PLUGIN} failed: ${message}\nNothing was committed to octo/site. ${hint}`)
     })
 
     it('a sign-in GitHub no longer accepts while the files are read, with how to sign in again', async () => {

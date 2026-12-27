@@ -11,7 +11,7 @@ import { pluginFiles as neraPluginFiles } from '@nera-static/nera'
 import { z } from 'zod'
 import { ok, ToolError } from '../../results.js'
 import { addPluginPackage, tail } from '../../tools/cli.js'
-import { registryEnv } from '../checkout.js'
+import { LOCKFILE_TIMEOUT_MS, registryEnv } from '../checkout.js'
 import { GitHubError } from '../github.js'
 import { DRAFT_BRANCH, repoPath } from '../repo.js'
 import { createSiteAccess, hostedSiteInput, hostedTool } from './read.js'
@@ -103,7 +103,9 @@ export function registerHostedPluginTool(server, {
                 // Symbolic links too: a linked config file is one the site has.
                 paths: entries.filter((entry) => entry.type === 'blob').map((entry) => entry.path),
                 read: (file) => readInput(target, file),
+                // No `isolateNpm`: it would drop what holds npm to the registry.
                 env: registryEnv(),
+                lockfileTimeout: LOCKFILE_TIMEOUT_MS,
                 signal,
                 log,
             })
@@ -112,8 +114,11 @@ export function registerHostedPluginTool(server, {
             // The CLI's messages name its function, which the model does not know.
             // A cancelled call rejects with the client's reason, which can be a text.
             const reason = String(error?.message ?? error).replaceAll('pluginFiles', 'add_plugin')
-            throw new ToolError(`Adding ${pkg} failed: ${reason}\nNothing was committed to ${target.site}. Fix what ` +
-                'the message names (or wait, when the npm registry did not answer), then call add_plugin again.')
+            throw new ToolError(`Adding ${pkg} failed: ${reason}\nNothing was committed to ${target.site}. ` +
+                (error?.code === 'registry_timeout'
+                    ? 'Wait a few minutes, then call add_plugin again.'
+                    : 'Fix what the message names (or wait, when the npm registry did not answer), then call ' +
+                        'add_plugin again.'))
         }
     }
 

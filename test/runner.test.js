@@ -73,6 +73,23 @@ describe('createRunner', () => {
         expect(await gone(grandchild)).toBe(true)
     }, GONE_TIMEOUT)
 
+    // On Windows taskkill ends the tree at once, and nothing is left to end.
+    it.skipIf(process.platform === 'win32')('ends what a stopped child left behind when it exits at SIGTERM', async () => {
+        // The grandchild ignores SIGTERM and prints its pid itself, once it does.
+        const grandchildScript = 'process.on("SIGTERM", () => {}); console.log(process.pid); setInterval(() => {}, 1000)'
+        const script = [
+            `const args = ["-e", ${JSON.stringify(grandchildScript)}]`,
+            'const stdio = ["ignore", "inherit", "ignore"]',
+            'require("node:child_process").spawn(process.execPath, args, { stdio })',
+            'setInterval(() => {}, 1000)',
+        ].join(';')
+        // The grace period is longer than the test, so only the child's exit can end the grandchild.
+        const run = await createRunner({ timeout: 2000, grace: 60_000 })('node', ['-e', script], { cwd: env.site })
+
+        expect(run).toMatchObject({ code: null, timedOut: true })
+        expect(await gone(Number(run.stdout))).toBe(true)
+    }, GONE_TIMEOUT)
+
     it('stops a run when its signal aborts (the request was cancelled or the server closed)', async () => {
         const controller = new AbortController()
         const pending = createRunner()('node', ['-e', 'setTimeout(() => {}, 20000)'], { cwd: env.site, signal: controller.signal })
