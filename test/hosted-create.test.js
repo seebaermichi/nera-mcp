@@ -85,6 +85,8 @@ describe('create_site', () => {
         }
         expect(committed['config/app.yaml']).toBe(`${APP_YAML}base_path: /${NAME}\n`)
         expect(committed[DEPLOY_WORKFLOW_PATH]).toBe(await renderDeployWorkflow())
+        // the whole history without blobs, which plugin-sitemap's lastmod_from_git needs (nera 1.40.0)
+        expect(committed[DEPLOY_WORKFLOW_PATH]).toMatch(/fetch-depth: 0\n\s+filter: blob:none\n/)
         expect(committed['config/publish.yaml']).toMatch(new RegExp(`^repository: ${SITE}$`, 'm'))
 
         // one commit on the auto_init commit, and its push started the deploy workflow once

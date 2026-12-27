@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.15.4] - 2026-12-27
+
+### Changed
+
+-   The deploy workflow `create_site` commits fetches the site's whole git history without the old file contents, as `nera publish` of `@nera-static/nera` 1.40.0 writes it, so `lastmod_from_git` of `@nera-static/plugin-sitemap` works on a site made here. Existing sites keep their workflow.
+-   The floor of `@nera-static/nera` is `^1.40.0` (before, `^1.38.0`).
+
 ## [1.15.3] - 2026-12-27
 
 ### Changed
